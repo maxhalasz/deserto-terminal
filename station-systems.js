@@ -97,7 +97,7 @@ function net(d,o){
       else terms.push({x:D[0],y:D[1],t:'panel'});
       branches.push({pts,terms,room:r?r.id:null});}});
   const edges=Object.keys(use).map(k=>{const [a,b]=k.split('>').map(Number);return {a:[G.nodes[a].x,G.nodes[a].y],b:[G.nodes[b].x,G.nodes[b].y],n:use[k]};});
-  return {k:o.k,edges,branches,src:srcP,rev:!!o.rev,w:o.w};
+  return {k:o.k,edges,branches,src:srcP,srcNode:si!=null&&G.nodes[si]?[G.nodes[si].x,G.nodes[si].y]:srcP,rev:!!o.rev,w:o.w};
 }
 
 /* ---------- VENT: arvore de dutos pelo forro, ligando as saidas entre si (nao segue corredor) ---------- */
@@ -112,6 +112,10 @@ function ventTree(d,o){
   const flat=[];
   (o.to||[]).forEach((t,k)=>{if(Array.isArray(t))flat.push({it:{pt:true,room:null,id:'pt'+k},c:t});
     else{const r=d.rooms.find(q=>q.id===t);if(r)ceilCands(r).forEach(c=>flat.push({it:{room:r,id:r.id},c}));}});
+  /* saidas a menos de 1,6 m do mesmo eixo vao pro mesmo eixo: trechos retos em vez de cotovelos curtos */
+  [0,1].forEach(ax=>{const all=flat.map(f=>f.c[ax]).concat([S[ax]]).sort((a,b)=>a-b);const groups=[];all.forEach(v=>{const g=groups[groups.length-1];if(g&&v-g[g.length-1]<=1.6&&v-g[0]<=2.4)g.push(v);else groups.push([v]);});
+    const val=v=>{const g=groups.find(g_=>g_.includes(v));return g.includes(S[ax])?S[ax]:Math.round(g.reduce((a,b)=>a+b,0)/g.length*2)/2;};
+    flat.forEach(f=>{let t=val(f.c[ax]);if(f.it.room){const r=f.it.room.r,lo=r[ax]+.8,hi=r[ax]+r[ax+2]-.8;t=clamp(t,lo,hi);}const c=f.c.slice();c[ax]=t;f.c=c;});});
   const segs=[],br=[];
   const nearest=c=>{let best={d:man(c,S),seg:null,P:S};
     segs.forEach(s=>{const P=s.hz?[clamp(c[0],s.a,s.b),s.c]:[s.c,clamp(c[1],s.a,s.b)];const dd=man(c,P);if(dd<best.d-1e-6)best={d:dd,seg:s,P};});return best;};
@@ -132,19 +136,33 @@ function ventTree(d,o){
     addSegs(pts,id);
   }
   for(let i=br.length-1;i>=0;i--)if(br[i].parent!=null)br[br[i].parent].size+=br[i].size;
-  /* terminais: anel no teto em cada ponta; barra na parede onde o duto entra na sala */
+  /* posicao (comprimento) de um ponto ao longo de um caminho */
+  const posOn=(pts,p)=>{let acc=0,best=null;for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],L=dist(a,b),t=L?clamp(((p[0]-a[0])*(b[0]-a[0])+(p[1]-a[1])*(b[1]-a[1]))/(L*L),0,1):0,q=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],dd=dist(p,q);if(!best||dd<best.d-1e-6)best={d:dd,s:acc+L*t};acc+=L;}return {s:best?best.s:0,len:acc};};
+  const slice=(pts,s0,s1)=>{const out=[];let acc=0;for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],L=dist(a,b),e=acc+L;
+      const at=s=>[a[0]+(b[0]-a[0])*(s-acc)/L,a[1]+(b[1]-a[1])*(s-acc)/L];
+      if(L&&e>s0+1e-6&&acc<s1-1e-6){if(!out.length)out.push(at(Math.max(s0,acc)));out.push(at(Math.min(s1,e)));}acc=e;}return out;};
+  const pieces=[];
+  br.forEach((b,i)=>{const kids=br.filter(k=>k.parent===i).map(k=>({s:posOn(b.pts,k.pts[0]).s,size:k.size}));
+    const len=posOn(b.pts,b.pts[b.pts.length-1]).len;
+    const cuts=[0,...kids.map(k=>k.s),len].sort((x,y)=>x-y).filter((v,j,a)=>!j||v-a[j-1]>.05);
+    for(let j=0;j<cuts.length-1;j++){const s0=cuts[j],s1=cuts[j+1];const load_=1+kids.filter(k=>k.s>=s1-.05).reduce((a,k)=>a+k.size,0);
+      const pts=slice(b.pts,s0,s1);if(pts.length>1)pieces.push({pts,load:load_,room:b.room,from:b.pts[0]});}});
+  /* saidas: anel no teto em cada ponta; grelha de parede alimentada por um ramal curto rente a parede, ao lado de onde o duto entra */
   const terms=[],seen={};
-  br.forEach(b=>{const q=b.pts[b.pts.length-1];terms.push({x:q[0],y:q[1],t:'ceil'});
+  br.forEach(b=>{const q=b.pts[b.pts.length-1];terms.push({x:q[0],y:q[1],t:'ceil',room:b.room});
     const r=b.roomObj;if(!r||!b.entry||seen[r.id])return;seen[r.id]=1;
-    const [rx,ry,rw,rh]=r.r;if((r.eq==='bath'||r.eq==='wash')||Math.min(rw,rh)<3.6)return;
+    const [rx,ry,rw,rh]=r.r;if((r.eq==='bath'||r.eq==='wash')||Math.min(rw,rh)<4.6)return;
     const inside=(x,y)=>x>rx+.05&&x<rx+rw-.05&&y>ry+.05&&y<ry+rh-.05;
-    for(let i=0;i<b.pts.length-1;i++){const p=b.pts[i],q2=b.pts[i+1],L=dist(p,q2),n=Math.max(2,Math.ceil(L/.1));let prev=p,found=false;
+    for(let i=0;i<b.pts.length-1;i++){const p=b.pts[i],q2=b.pts[i+1],L=dist(p,q2),n=Math.max(2,Math.ceil(L/.1));let prev=p;
       for(let k=1;k<=n;k++){const x=p[0]+(q2[0]-p[0])*k/n,y=p[1]+(q2[1]-p[1])*k/n;
-        if(!inside(prev[0],prev[1])&&inside(x,y)){const hz=Math.abs(q2[1]-p[1])<1e-6,dirv=hz?Math.sign(q2[0]-p[0]):Math.sign(q2[1]-p[1]);
-          terms.push(hz?{x:dirv>0?rx:rx+rw,y,t:'wall',nx:1,ny:0}:{x,y:dirv>0?ry:ry+rh,t:'wall',nx:0,ny:1});found=true;break;}
-        prev=[x,y];}
-      if(found)break;}});
-  return {k:o.k,rev:!!o.rev,src:S,branches:br.map(b=>({pts:b.pts,size:b.size,room:b.room})),terms};
+        if(!inside(prev[0],prev[1])&&inside(x,y)){const hz=Math.abs(q2[1]-p[1])<1e-6,dv=hz?Math.sign(q2[0]-p[0]):Math.sign(q2[1]-p[1]);
+          const cross=hz?[dv>0?rx:rx+rw,y]:[x,dv>0?ry:ry+rh],inw=hz?[dv,0]:[0,dv],lat=hz?[0,1]:[1,0];
+          const along=hz?cross[1]-ry:cross[0]-rx,wall=hz?rh:rw,sg=along<wall/2?1:-1,off=1.8;
+          if((sg>0?wall-along:along)<off+.5)return;
+          const I=[cross[0]+inw[0]*.9,cross[1]+inw[1]*.9],J=[I[0]+lat[0]*sg*off,I[1]+lat[1]*sg*off],W=[cross[0]+lat[0]*sg*off,cross[1]+lat[1]*sg*off];
+          terms.push({x:W[0],y:W[1],t:'wall',nx:inw[0],ny:inw[1],spur:[I,J,W],room:r.id});return;}
+        prev=[x,y];}}});
+  return {k:o.k,rev:!!o.rev,src:S,pieces,terms};
 }
 
 /* ---------- quais salas precisam de cada rede ---------- */
@@ -216,7 +234,7 @@ function power(S,id){const d=S.DECKS[id];if(!d)return null;
 function forDeck(S,id,kind){
   const cfg=kind==='vent'?vent(S,id):kind==='power'?power(S,id):null;if(!cfg)return null;const d=S.DECKS[id];
   const res={kind,title:cfg.title,paths:[],vent:[],units:[],risers:cfg.risers||[],lines:cfg.lines||[],hi:{}};
-  (cfg.trees||[]).forEach(t=>{const r=ventTree(d,t);if(!r)return;res.vent.push(r);if(t.src.room)res.hi[t.src.room]=1;r.branches.forEach(b=>{if(b.room)res.hi[b.room]=1;});});
+  (cfg.trees||[]).forEach(t=>{const r=ventTree(d,t);if(!r)return;res.vent.push(r);if(t.src.room)res.hi[t.src.room]=1;r.pieces.forEach(b=>{if(b.room)res.hi[b.room]=1;});});
   (cfg.nets||[]).forEach(n=>{const r=net(d,Object.assign({},n,{kind:n.k}));if(!r)return;res.paths.push(r);
     if(n.src.room)res.hi[n.src.room]=1;r.branches.forEach(b=>{if(b.room)res.hi[b.room]=1;});});
   (cfg.units||[]).forEach(u=>{let x=u.x,y=u.y;if(u.room){const r=d.rooms.find(q=>q.id===u.room);if(!r)return;[x,y]=centre(r);res.hi[u.room]=1;}res.units.push({x,y,t:u.t,lbl:u.lbl,room:u.room||null});});

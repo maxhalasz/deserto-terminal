@@ -137,36 +137,45 @@ function plan(deck,st,o){
     if(!power){
       /* ---------- VENT ---------- */
       sy.vent.forEach(v=>{const col=v.k==='x'?OR:CR;
-        const bs=v.branches.filter(b=>(b.room?roomVis(b.room):ptVis(b.pts[b.pts.length-1][0],b.pts[b.pts.length-1][1]))&&ptVis(b.pts[0][0],b.pts[0][1])).sort((a_,b_)=>b_.size-a_.size);
-        let body='',flow='';
-        bs.forEach(b=>{const w=Math.max(2.4,Math.min(8.5,2.2+1.3*Math.sqrt(b.size)));
-          body+=`<path d="${soft(b.pts,11)}" stroke="${col}" stroke-width="${f(w)}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
-          const fp=v.rev?b.pts.slice().reverse():b.pts;
-          flow+=`<path class="vflow" d="${soft(fp,11)}" stroke="${DK}" stroke-width="${f(Math.max(1.2,w*.42))}" fill="none" stroke-linecap="round"/>`;});
-        let mk='';
-        v.terms.forEach(t=>{if(!ptVis(t.x,t.y))return;const x=X(t.x),y=Y(t.y);
-          if(t.t==='wall'){const vert=t.nx!==0;mk+=`<rect x="${f(vert?x-1.8:x-5.5)}" y="${f(vert?y-5.5:y-1.8)}" width="${vert?3.6:11}" height="${vert?11:3.6}" fill="${col}"/>`;}
-          else mk+=v.k==='x'?`<g stroke="${col}" stroke-width="1.5" fill="${DK}"><circle cx="${f(x)}" cy="${f(y)}" r="4.4"/><path d="M${f(x-2.5)} ${f(y)}h5M${f(x)} ${f(y-2.5)}v5"/></g>`:`<circle cx="${f(x)}" cy="${f(y)}" r="4.2" stroke="${col}" stroke-width="1.7" fill="${DK}"/>`;});
-        g+=`<g pointer-events="none">${body}${flow}${mk}</g>`;});
+        const ok=p=>p.room?roomVis(p.room):ptVis(p.pts[p.pts.length-1][0],p.pts[p.pts.length-1][1]);
+        const ps=v.pieces.filter(p=>ok(p)&&ptVis(p.from[0],p.from[1])).sort((a_,b_)=>b_.load-a_.load);
+        let body='',flow='',spur='',mk='';
+        ps.forEach(p=>{const w=Math.max(2.4,Math.min(8,1.6+1.35*Math.sqrt(p.load)));
+          body+=`<path d="${soft(p.pts,10)}" stroke="${col}" stroke-width="${f(w)}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+          const fp=v.rev?p.pts.slice().reverse():p.pts;
+          flow+=`<path class="vflow" d="${soft(fp,10)}" stroke="${DK}" stroke-width="1" fill="none" opacity=".75"/>`;});
+        v.terms.forEach(t=>{if(t.room?!roomVis(t.room):!ptVis(t.x,t.y))return;const x=X(t.x),y=Y(t.y);
+          if(t.t==='wall'){spur+=`<path d="${soft(t.spur,6)}" stroke="${col}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
+            const vert=t.nx!==0,dx=t.nx*1.8,dy=t.ny*1.8;mk+=`<rect x="${f(vert?x-1.8+dx:x-7)}" y="${f(vert?y-7:y-1.8+dy)}" width="${vert?3.6:14}" height="${vert?14:3.6}" fill="${col}"/>`;}
+          else mk+=v.k==='x'?`<g stroke="${col}" stroke-width="1.5" fill="${DK}"><circle cx="${f(x)}" cy="${f(y)}" r="4.6"/><path d="M${f(x-2.6)} ${f(y)}h5.2M${f(x)} ${f(y-2.6)}v5.2"/></g>`:`<circle cx="${f(x)}" cy="${f(y)}" r="4.4" stroke="${col}" stroke-width="1.7" fill="${DK}"/>`;});
+        g+=`<g pointer-events="none">${spur}${body}${flow}${mk}</g>`;});
     }else{
-      /* ---------- POWER ---------- */
-      const off=P(.95);
-      sy.paths.forEach(n=>{const hv=n.k==='hv',em=n.k==='em';let tr='',bx='',jn='';
-        n.edges.forEach(e=>{if(!(corrVis(e.a[0],e.a[1])&&corrVis(e.b[0],e.b[1])))return;
-          const hz=Math.abs(e.a[1]-e.b[1])<.01,ox=hz?0:off,oy=hz?off:0;
-          const ax=X(e.a[0])+ox,ay=Y(e.a[1])+oy,bx_=X(e.b[0])+ox,by_=Y(e.b[1])+oy,L=d2([ax,ay],[bx_,by_]);
-          if(hv){tr+=`<path d="M${f(ax)} ${f(ay)}L${f(bx_)} ${f(by_)}" stroke="${AM}" stroke-width="3" fill="none" stroke-linecap="square"/>`;}
-          else{const nx=hz?0:1,ny=hz?1:0,w=2.1;
-            const l1=`M${f(ax-nx*w)} ${f(ay-ny*w)}L${f(bx_-nx*w)} ${f(by_-ny*w)}`,l2=`M${f(ax+nx*w)} ${f(ay+ny*w)}L${f(bx_+nx*w)} ${f(by_+ny*w)}`;
-            tr+=`<path d="${l1}${l2}" stroke="${AM}" stroke-width="1" fill="none" ${em?'stroke-dasharray="5 3"':''}/>`;
-            const cnt=Math.floor(L/8);for(let i=1;i<=cnt;i++){const t=i/(cnt+1),px_=ax+(bx_-ax)*t,py_=ay+(by_-ay)*t;tr+=`<path d="M${f(px_-nx*w)} ${f(py_-ny*w)}L${f(px_+nx*w)} ${f(py_+ny*w)}" stroke="${AM}" stroke-width=".8"/>`;}}
-          jn+=`<rect x="${f(ax-2.2)}" y="${f(ay-2.2)}" width="4.4" height="4.4" fill="${DK}" stroke="${AM}" stroke-width="1"/><rect x="${f(bx_-2.2)}" y="${f(by_-2.2)}" width="4.4" height="4.4" fill="${DK}" stroke="${AM}" stroke-width="1"/>`;});
+      /* ---------- POWER ----------
+         A rede inteira e deslocada por um vetor fixo (BT pra um lado do corredor, AT pro outro): assim os cantos e derivacoes continuam ligados. */
+      const OFF=.8;
+      const shift=k=>k==='hv'?[-OFF,-OFF]:k==='em'?[OFF,-OFF]:[OFF,OFF];
+      const path=pts=>pts.map((p,i)=>(i?'L':'M')+f(X(p[0]))+' '+f(Y(p[1]))).join('');
+      sy.paths.slice().sort((a_,b_)=>(a_.k==='hv'?1:0)-(b_.k==='hv'?1:0)).forEach(n=>{const hv=n.k==='hv',em=n.k==='em',s_=shift(n.k),mv=p=>[p[0]+s_[0],p[1]+s_[1]];
+        const E=n.edges.filter(e=>corrVis(e.a[0],e.a[1])&&corrVis(e.b[0],e.b[1]));
+        let d='',stub='',jn='',rung='',bd='';
+        const deg={},key=p=>p[0].toFixed(2)+','+p[1].toFixed(2);
+        E.forEach(e=>{d+=path([mv(e.a),mv(e.b)]);[e.a,e.b].forEach(p=>{const k=key(p);(deg[k]=deg[k]||{n:0,p}).n++;});});
+        if(!hv)E.forEach(e=>{const a_=mv(e.a),b_=mv(e.b),hz=Math.abs(a_[1]-b_[1])<.01,i=hz?0:1,lo=Math.min(a_[i],b_[i]),hi=Math.max(a_[i],b_[i]);
+          for(let v=Math.ceil((lo+.5)/1.5)*1.5;v<hi-.4;v+=1.5){const x=X(hz?v:a_[0]),y=Y(hz?a_[1]:v);rung+=hz?`M${f(x)} ${f(y-2.4)}v4.8`:`M${f(x-2.4)} ${f(y)}h4.8`;}});
+        Object.values(deg).forEach(q=>{if(q.n>2){const p=mv(q.p);jn+=`<rect x="${f(X(p[0])-3.4)}" y="${f(Y(p[1])-3.4)}" width="6.8" height="6.8" fill="${DK}" stroke="${AM}" stroke-width="1.2"/>`;}});
+        /* liga a origem (prumada, transformador, quadro) na bandeja */
+        if(E.length&&n.srcNode&&ptVis(n.src[0],n.src[1])){const a_=n.src,b_=mv(n.srcNode),pts=[a_,[b_[0],a_[1]]];if(Math.abs(b_[1]-a_[1])>OFF+.2)pts.push(b_);stub+=path(pts);}
         n.branches.forEach(b=>{if(!roomVis(b.room))return;
-          const pp=b.pts.map(p=>[X(p[0]),Y(p[1])]);
-          bx+=`<path d="${pp.map((p,i)=>(i?'L':'M')+f(p[0])+' '+f(p[1])).join('')}" stroke="${AM}" stroke-width="1.2" fill="none" ${em?'stroke-dasharray="4 3"':''}/>`;
+          /* da bandeja ao quadro num L so: corre na bandeja ate a altura do quadro e entra reto (sem idas e voltas na porta) */
+          const P0=mv(b.pts[0]),D=b.pts[1],t0=(b.terms||[])[0];if(!D||!t0)return;const Q=[t0.x,t0.y],vert=Math.abs(D[1]-b.pts[0][1])>Math.abs(D[0]-b.pts[0][0]);
+          stub+=path([P0,vert?[Q[0],P0[1]]:[P0[0],Q[1]],Q]);
           (b.terms||[]).forEach(t=>{const x=X(t.x),y=Y(t.y);
-            bx+=`<g><rect x="${f(x-4.2)}" y="${f(y-4.2)}" width="8.4" height="8.4" fill="${DK}" stroke="${AM}" stroke-width="1.4"/><path d="M${f(x+.9)} ${f(y-3)}l-2.6 3.4h2l-1 2.8l3 -3.8h-2z" fill="${AM}"/></g>`;});});
-        g+=`<g pointer-events="none">${tr}${jn}${bx}</g>`;});
+            bd+=`<rect x="${f(x-4.6)}" y="${f(y-4.6)}" width="9.2" height="9.2" fill="${DK}" stroke="${AM}" stroke-width="1.4"/><path d="M${f(x+1)} ${f(y-3.2)}l-2.8 3.7h2.2l-1.1 3l3.3 -4.1h-2.2z" fill="${AM}"/>`;
+            /* equipamento no meio da sala (transformador, UPS): cabo do quadro ate ele */
+            sy.units.forEach(u=>{if(u.room===b.room)stub+=path([[t.x,t.y],[u.x,t.y],[u.x,u.y]]);});});});
+        const tray=!d?'':hv?`<path d="${d}" stroke="${AM}" stroke-width="3.2" fill="none" stroke-linecap="square"/>`
+          :`<path d="${d}" stroke="${AM}" stroke-width="6" fill="none" stroke-linecap="square" ${em?'stroke-dasharray="7 4"':''}/><path d="${d}" stroke="${DK}" stroke-width="4" fill="none" stroke-linecap="square"/><path d="${rung}" stroke="${AM}" stroke-width=".8" fill="none"/>`;
+        g+=`<g pointer-events="none"><path d="${stub}" stroke="${AM}" stroke-width="${hv?2.6:1.3}" fill="none" stroke-linejoin="miter" ${em?'stroke-dasharray="4 3"':''}/>${tray}${jn}${bd}</g>`;});
     }
     (sy.lines||[]).forEach(l=>{if(!ptVis(l.pts[0][0],l.pts[0][1]))return;g+=`<path d="${l.pts.map((p,i)=>(i?'L':'M')+f(X(p[0]))+' '+f(Y(p[1]))).join('')}" stroke="${power?AM:OR}" stroke-width="3.2" fill="none" stroke-linecap="square" stroke-linejoin="miter" pointer-events="none"/>`;});
     /* equipamentos */
@@ -189,7 +198,7 @@ function plan(deck,st,o){
       else if(r.dir==='dn')s_+=`<path d="M${f(x)} ${f(y+5.6)}l4.4 -5.6h-8.8z" fill="${col}"/>`;
       else s_+=`<path d="M${f(x)} ${f(y-7)}l3.8 4.4h-7.6zM${f(x)} ${f(y+7)}l3.8 -4.4h-7.6z" fill="${col}"/>`;
       const tw=r.to.length*5.2+10,tx=left?x-14-tw:x+14;
-      s_+=`<rect x="${f(tx)}" y="${f(y-7)}" width="${f(tw)}" height="14" fill="${DK}" stroke="${col}" stroke-width="1"/><text x="${f(tx+5)}" y="${f(y+3.2)}" font-family="IBM Plex Mono" font-size="7.4" letter-spacing=".08em" fill="${col}">${esc(r.to)}</text>`;
+      s_+=`<rect x="${f(tx)}" y="${f(y-25)}" width="${f(tw)}" height="14" fill="${DK}" stroke="${col}" stroke-width="1"/><text x="${f(tx+5)}" y="${f(y-14.8)}" font-family="IBM Plex Mono" font-size="7.4" letter-spacing=".08em" fill="${col}">${esc(r.to)}</text>`;
       g+=`<g pointer-events="none">${s_}</g>`;});
     /* titulo e legenda da camada */
     let lx=padL;g+=`<text x="${lx}" y="16" font-family="Barlow Condensed" font-weight="700" font-size="13" letter-spacing=".24em" fill="${power?AM:CR}">${esc(sy.title)}</text>`;lx+=sy.title.length*9+16;

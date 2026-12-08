@@ -330,6 +330,6 @@ body.full .pen{display:none}
 .sk-blk{fill:var(--live);fill-opacity:.14;stroke:var(--live);stroke-width:1.3;stroke-dasharray:4 3}
 
 /* VENT: pontinhos de ar correndo pelo duto (sentido do fluxo) */
-.vflow{stroke-dasharray:.5 11;animation:vflow 1.1s linear infinite}
-@keyframes vflow{to{stroke-dashoffset:-11.5}}
+.vflow{stroke-dasharray:4 14;animation:vflow 1.2s linear infinite}
+@keyframes vflow{to{stroke-dashoffset:-18}}
 @media (prefers-reduced-motion:reduce){.vflow{animation:none}}

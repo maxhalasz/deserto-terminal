@@ -22,7 +22,7 @@ const bench=(a,x,y,w)=>{a.rc(x,y,w,.9);a.ci(x+.7,y+.45,.22);a.rc(x+w-1.6,y+.2,1.
 
 /* ---------- salas de estoque: cada uma com a sua arrumacao ---------- */
 Q.md12=(r,a,w,h)=>{shelf(a,.8,.5,w-1.6);shelf(a,.8,h-1.1,w-1.6);a.rc(w/2-1.8,1.4,3.6,.5,0,1);a.rc(w/2-.6,1.4,.8,.5);a.rc(w/2+.5,1.4,.8,.5);a.tx(w/2,h-1.7,'VALVES',4.6,0,1);};
-Q.mx_sto1=(r,a,w,h)=>{pallet(a,.8,.8,2.6,2.6);pallet(a,3.8,.8,2.6,2.6);pallet(a,.8,3.8,2.6,2.6);pallet(a,3.8,3.8,2.6,2.6);a.rc(w-2.2,.8,1.4,h-1.6,0,1);a.line2(.5,h-1.4,w-.5,h-1.4);};
+Q.mx_sto1=(r,a,w,h)=>{pallet(a,.8,.8,2.6,2.6);pallet(a,3.8,.8,2.6,2.6);pallet(a,.8,3.8,2.6,2.6);pallet(a,3.8,3.8,2.6,2.6);a.rc(w-2.2,.8,1.4,h-1.6,0,1);a.ln(.5,h-1.4,w-.5,h-1.4);};
 Q.mx_sto2=(r,a,w,h)=>{const n=Math.max(2,Math.floor((h-1)/2.5));for(let i=0;i<n;i++){const y=.7+i*(h-1.4)/n;a.rc(1,y,w-2,.65,0,1);for(let k=1;k<w-2;k+=2)a.ln(1+k,y,1+k,y+.65);}a.tx(1.2,h-.3,'BAY 1-'+n,4.4);};
 Q.mx_sto3=(r,a,w,h)=>{const n=Math.floor((w-1)/2.2);for(let i=0;i<n;i++)reel(a,1.5+i*2.2,1.4,.85);shelf(a,.8,h-1.2,w-1.6);shelf(a,.8,h-3,w-1.6);a.rc(w-2.4,3.2,1.6,2,0,1);};
 Q.mx_sto4=(r,a,w,h)=>{for(let j=0;j<Math.floor((h-1)/1.9);j++)for(let i=0;i<Math.floor((w-1)/1.9);i++)a.rc(.7+i*1.9,.7+j*1.9,1.6,1.6);};
@@ -64,22 +64,22 @@ Q.wd9=(r,a,w,h)=>{a.ci(w/2,h/2,Math.min(w,h)*.28);a.ci(w/2,h/2,Math.min(w,h)*.11
 Q.wd10=(r,a,w,h)=>{a.ci(w/2,h/2,Math.min(w,h)*.28);a.ci(w/2,h/2,Math.min(w,h)*.11,1);a.ln(w/2,h/2,w*.9,h*.88);a.rc(w/2-2,h/2+.2,1.8,1.5,.2);a.ln(w*.2,h*.12,w*.38,h*.3);};
 Q.wd17=(r,a,w,h)=>{pallet(a,1,1,3,2.4);pallet(a,4.6,1,3,2.4);a.hatch(8.6,1,4,2.4);a.rc(w-5,1,3.4,2.4,.2);a.ci(w-3.3,2.2,.7);a.rc(1,h-3.2,w*.35,2.2,0,1);for(let i=0;i<4;i++)a.ci(w*.55+i*1.6,h-2,.6);};
 Q.wd18=(r,a,w,h)=>{a.rc(1,1,3.2,2.6);a.hatch(1,1,3.2,2.6);a.ci(6.5,2.2,1.1);a.ci(6.5,2.2,.45,1);a.ci(9.6,2.2,1.1);a.ci(9.6,2.2,.45,1);for(let i=0;i<3;i++)a.rc(w-9+i*2.8,h-3.4,2.4,2.4);a.rc(w*.38,h-2.6,3,1.6,0,1);};
-Q.mc_chg=(r,a,w,h)=>{for(let i=0;i<Math.floor((w-1)/.75);i++)a.rc(.5+i*.75,.4,.65,.4,0,1);a.rc(1,h/2-.5,w-2,1.1,0,0);for(let i=0;i<Math.floor((w-3)/1.5);i++)a.ci(1.8+i*1.5,h/2+.05,.3);a.rc(w-3.2,h-2.2,2.6,1.6,0,1);a.rc(.6,h-2.2,2.6,1.6,0,1);a.line2(w*.62,.4,w*.62,h-.4);};
+Q.mc_chg=(r,a,w,h)=>{for(let i=0;i<Math.floor((w-1)/.75);i++)a.rc(.5+i*.75,.4,.65,.4,0,1);a.rc(1,h/2-.5,w-2,1.1,0,0);for(let i=0;i<Math.floor((w-3)/1.5);i++)a.ci(1.8+i*1.5,h/2+.05,.3);a.rc(w-3.2,h-2.2,2.6,1.6,0,1);a.rc(.6,h-2.2,2.6,1.6,0,1);a.ln(w*.62,.4,w*.62,h-.4);};
 
 /* ---------- maquinas e processo ---------- */
 Q.cd_air=(r,a,w,h)=>{for(let i=0;i<2;i++){const x=1.5+i*(w/2-.5);a.rc(x,2,w/2-2.4,3);a.ci(x+1.5,3.5,.8);a.ci(x+1.5,3.5,.3,1);a.rc(x+w/2-4,2.6,1.2,1.8,0,1);}a.rc(w-3,h-3.4,2.2,2.6,.3);a.ln(1.5,h-1.4,w-1.5,h-1.4);a.rc(1.5,h-3,1.4,1.4,0,1);};
 Q.cd_wks=(r,a,w,h)=>{bench(a,.6,.6,w-1.2);bench(a,.6,h-1.6,w*.4);a.ci(w*.62,h*.55,1.3);a.ci(w*.62,h*.55,.5,1);a.rc(w-3.4,h-3.2,2.6,2.2,0,1);a.rc(w*.28,h*.45,3.2,1,.2);a.ci(1.2,h/2,.45,1);a.ci(2.2,h/2,.45,1);};
 Q.mb_inc=(r,a,w,h)=>{a.rc(1,1,w*.4,h-2,.3);a.ci(1+w*.2,h*.5,.9);a.rc(w*.55,1.2,w*.4-.5,1.4,0,1);a.rc(w*.55,h-2.6,w*.4-.5,1.4);a.ci(w*.8,h*.45,.6,1);a.ln(1+w*.4,h*.5,w*.55,h*.45);};
 Q.md_scba=(r,a,w,h)=>{for(let i=0;i<Math.floor((w-1)/1.05);i++){a.rc(.6+i*1.05,.5,.9,.9,.2,1);a.ci(1.05+i*1.05,1.95,.35);}a.rc(.8,h-2.4,w*.5,1.5,0,1);for(let i=0;i<4;i++)a.ci(w*.62+i*.95,h-1.7,.35);};
-Q.mb_hvac=(r,a,w,h)=>{for(let i=0;i<2;i++){a.rc(1+i*(w/2-.5),1,w/2-2,h*.5);for(let k=1;k<4;k++)a.ln(1+i*(w/2-.5),1+k*h*.125,w/2-1+i*(w/2-.5),1+k*h*.125);a.ci(w/4+i*(w/2),1+h*.25,.9);}a.rc(1,h-2.6,w-2,1.2,0,1);a.line2(w/2,1,w/2,h-.5);};
+Q.mb_hvac=(r,a,w,h)=>{for(let i=0;i<2;i++){a.rc(1+i*(w/2-.5),1,w/2-2,h*.5);for(let k=1;k<4;k++)a.ln(1+i*(w/2-.5),1+k*h*.125,w/2-1+i*(w/2-.5),1+k*h*.125);a.ci(w/4+i*(w/2),1+h*.25,.9);}a.rc(1,h-2.6,w-2,1.2,0,1);a.ln(w/2,1,w/2,h-.5);};
 Q.mb_wtr=(r,a,w,h)=>{for(let i=0;i<4;i++)tank(a,2.5+i*(w-5)/3,h*.35,Math.min(1.9,h*.22));a.ln(1.5,h*.7,w-1.5,h*.7);a.rc(w-4,h-2.2,2.6,1.4,0,1);a.ci(2,h-1.5,.5);a.rc(3.5,h-2.2,1.5,1.4,.1,1);};
 Q.mb_stp=(r,a,w,h)=>{a.rc(1,1,w*.55,h-2);a.hatch(1,1,w*.55,h-2);a.ci(1+w*.27,h/2,.4,1);a.rc(w*.7,1.4,2.2,1.6,0,1);a.ci(w*.82,h-2.2,.8);a.ln(1+w*.55,h/2,w*.82,h-3);};
-Q.cd_lube=(r,a,w,h)=>{for(let j=0;j<2;j++)for(let i=0;i<Math.floor((w-1)/1.6);i++)a.ci(1.4+i*1.6,1.6+j*1.6,.62);a.rc(.8,h-3.2,w-1.6,2.4,0,1);a.line2(.6,h-3.5,w-.6,h-3.5);a.ci(w-2,h-1.8,.5,1);};
+Q.cd_lube=(r,a,w,h)=>{for(let j=0;j<2;j++)for(let i=0;i<Math.floor((w-1)/1.6);i++)a.ci(1.4+i*1.6,1.6+j*1.6,.62);a.rc(.8,h-3.2,w-1.6,2.4,0,1);a.ln(.6,h-3.5,w-.6,h-3.5);a.ci(w-2,h-1.8,.5,1);};
 Q.lqC8=(r,a,w,h)=>{a.rc(.4,.4,w-.8,.9,0,1);a.rc(.5,h-1.6,1.4,.9);a.rc(w-2,h-1.6,1.4,.9);};
-Q.lqB6=(r,a,w,h)=>{for(let i=0;i<Math.floor((w-1)/1.5);i++){a.rc(.6+i*1.5,.5,1.2,1.2);a.ci(1.2+i*1.5,1.1,.28);}a.hatch(.6,h-3,w-1.2,2.4);a.line2(.6,h/2,w-.6,h/2);};
+Q.lqB6=(r,a,w,h)=>{for(let i=0;i<Math.floor((w-1)/1.5);i++){a.rc(.6+i*1.5,.5,1.2,1.2);a.ci(1.2+i*1.5,1.1,.28);}a.hatch(.6,h-3,w-1.2,2.4);a.ln(.6,h/2,w-.6,h/2);};
 Q.la_cln=(r,a,w,h)=>{shelf(a,.5,.5,w-1,false);shelf(a,.5,h-1.1,w*.5);a.rc(w-3.6,h-2.4,2.8,1.8,.2);a.ci(w-3.1,h-.5,.25);a.ci(w-1.4,h-.5,.25);a.ci(2,h/2,.6);a.ln(1.4,h/2,2.6,h/2);};
 Q.cd_pwt=(r,a,w,h)=>{for(let i=0;i<3;i++){tank(a,3+i*(w-6)/2,3.5,Math.min(2.3,h*.2));}a.ln(1.5,7.4,w-1.5,7.4);for(let i=0;i<3;i++)a.ln(3+i*(w-6)/2,3.5+2.3,3+i*(w-6)/2,7.4);pump(a,2,h-3.4);pump(a,w/2-1,h-3.4);a.rc(w-4,h-3.4,2.8,2.4,0,1);a.tx(2,h-.5,'PWT',4.6,1);};
-Q.cd_egen=(r,a,w,h)=>{a.rc(2,2,w*.45,h*.4,.3);for(let k=1;k<5;k++)a.ln(2+k*w*.09,2,2+k*w*.09,2+h*.4);a.ci(2+w*.5,2+h*.2,1.3);a.ci(2+w*.5,2+h*.2,.5,1);a.rc(w-7,2,5,3,.2);a.ci(w-4.5,3.5,.8);a.rc(2,h-4,5.5,2.4,.4);a.ci(4,h-2.8,.6,1);a.rc(w-5,h-4.5,3.2,3,0,1);a.line2(1,h*.6,w-1,h*.6);a.tx(w-5,h-.8,'ESD',4.4,1);};
+Q.cd_egen=(r,a,w,h)=>{a.rc(2,2,w*.45,h*.4,.3);for(let k=1;k<5;k++)a.ln(2+k*w*.09,2,2+k*w*.09,2+h*.4);a.ci(2+w*.5,2+h*.2,1.3);a.ci(2+w*.5,2+h*.2,.5,1);a.rc(w-7,2,5,3,.2);a.ci(w-4.5,3.5,.8);a.rc(2,h-4,5.5,2.4,.4);a.ci(4,h-2.8,.6,1);a.rc(w-5,h-4.5,3.2,3,0,1);a.ln(1,h*.6,w-1,h*.6);a.tx(w-5,h-.8,'ESD',4.4,1);};
 
 /* sala de maquinas: os tres geradores do tipo mais a caldeira (vapor da sauna) */
 Q.cd1=(r,a,w,h)=>{window.STATION_EQ.gens(r,a,w,h);const bx=4.2,by=h-4.8;a.rc(bx,by,4.8,2.6,1.2);a.ci(bx+4.8,by+1.3,.3,1);a.rc(bx-.9,by+.8,.9,1,0,1);a.ci(bx+3.3,by-.45,.4);a.ln(bx+3.3,by-.05,bx+3.3,by);a.ln(bx+2.4,by+2.6,bx+2.4,by+3.4);a.ln(bx+2.4,by+3.4,w-7.4,by+3.4);a.tx(bx+.4,by-.9,'BOILER',4,1);};
