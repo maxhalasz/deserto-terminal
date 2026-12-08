@@ -75,27 +75,32 @@ function roomJob(room,D,P){
 }
 
 /* rede: origem (sala ou ponto) -> destinos (salas ou pontos). kind: s (insuflamento), x (exaustao), hv, lv */
+const spec_cab=r=>!!r.cab;
 function net(d,o){
   const srcR=o.src.room?d.rooms.find(r=>r.id===o.src.room):null;
   const srcP=o.src.pt||(srcR?doorPts(srcR)[0]||centre(srcR):null);if(!srcP)return null;
-  const tg=(o.to||[]).map(t=>{if(Array.isArray(t))return {pt:t,c:t,doors:[t],door:t};const r=d.rooms.find(q=>q.id===t);if(!r)return null;
-    const ds=doorPts(r);return {room:r,c:centre(r),doors:ds,door:ds[0]||centre(r)};}).filter(Boolean);
+  const tg=(o.to||[]).map(t=>{if(Array.isArray(t))return {pt:t,c:t,doors:[t],door:t};const spec=typeof t==='object'?t:{room:t};const r=d.rooms.find(q=>q.id===spec.room);if(!r)return null;
+    const ds=doorPts(r),one=spec.door!=null?ds[spec.door]:null;return {room:r,c:centre(r),doors:one?[one]:ds,door:one||ds[0]||centre(r),dead:!!spec.dead};}).filter(Boolean);
   tg.forEach(t=>{if(t.doors&&t.doors.length>1)t.door=t.doors.slice().sort((a,b)=>dist(a,srcP)-dist(b,srcP))[0];});
   const inserts=[srcP,...tg.map(t=>t.door)];
   const G=build(d,inserts);const si=G.node(srcP,G.ins[0]);const {pr}=dijkstra(G,si);
   const use={};const branches=[];
-  tg.forEach((t,i)=>{const b=G.ins[i+1];if(!b||b.d>5.5)return;const n=G.node(t.door,b);let u=n,guard=0;
+  tg.forEach((t,i)=>{const b=G.ins[i+1];if(!b||(b.d>5.5&&!o.all))return;const n=G.node(t.door,b);let u=n,guard=0;
     while(u!==si&&pr[u]>=0&&guard++<400){const k=pr[u]+'>'+u;use[k]=(use[k]||0)+1;u=pr[u];}
     if(u!==si&&n!==si)return;
     const P=[b.q[0],b.q[1]];
     if(t.room&&t.room.r&&o.kind!=='lv'&&o.kind!=='hv'&&o.kind!=='em'){const j=roomJob(t.room,t.door,P);branches.push({pts:j.pts,terms:j.terms,room:t.room.id});}
     else{/* energia: ramal curto ate um quadro na parede ao lado da porta */
       const D=t.door,pts=[P];if(dist(P,D)>.3)pts.push(D);
-      const r=t.room,terms=[];if(r){const [rx,ry,rw,rh]=r.r;const nx=Math.abs(D[0]-rx)<.06?1:Math.abs(D[0]-(rx+rw))<.06?-1:0,ny=Math.abs(D[1]-ry)<.06?1:Math.abs(D[1]-(ry+rh))<.06?-1:0;
+      const r=t.room,terms=[];let drop=null;if(r){const [rx,ry,rw,rh]=r.r;const nx=Math.abs(D[0]-rx)<.06?1:Math.abs(D[0]-(rx+rw))<.06?-1:0,ny=Math.abs(D[1]-ry)<.06?1:Math.abs(D[1]-(ry+rh))<.06?-1:0;
         const lat=[-ny,nx],cen=centre(r),s=((cen[0]-D[0])*lat[0]+(cen[1]-D[1])*lat[1])>=0?1:-1;const Q=[D[0]+lat[0]*s*1.6+nx*.55,D[1]+lat[1]*s*1.6+ny*.55];
-        pts.push([D[0]+nx*.55,D[1]+ny*.55],Q);terms.push({x:Q[0],y:Q[1],t:'panel'});}
+        pts.push([D[0]+nx*.55,D[1]+ny*.55],Q);terms.push({x:Q[0],y:Q[1],t:'panel'});
+        /* cabo fino: do quadro ate o ponto de luz/tomada dentro do comodo */
+        const dep=nx?rw:rh,L=spec_cab(r)?2:Math.min(dep*.5,4.5),Lp=[D[0]+nx*L+lat[0]*s*1.6,D[1]+ny*L+lat[1]*s*1.6];
+        const lamp=nx||ny?[clamp(Lp[0],rx+.5,rx+rw-.5),clamp(Lp[1],ry+.5,ry+rh-.5)]:centre(r);
+        drop=[Q,nx?[lamp[0],Q[1]]:[Q[0],lamp[1]],lamp];}
       else terms.push({x:D[0],y:D[1],t:'panel'});
-      branches.push({pts,terms,room:r?r.id:null});}});
+      branches.push({pts,terms,room:r?r.id:null,dead:!!t.dead,drop});}});
   const edges=Object.keys(use).map(k=>{const [a,b]=k.split('>').map(Number);return {a:[G.nodes[a].x,G.nodes[a].y],b:[G.nodes[b].x,G.nodes[b].y],n:use[k]};});
   return {k:o.k,edges,branches,src:srcP,srcNode:si!=null&&G.nodes[si]?[G.nodes[si].x,G.nodes[si].y]:srcP,rev:!!o.rev,w:o.w};
 }
@@ -117,10 +122,12 @@ function ventTree(d,o){
     const val=v=>{const g=groups.find(g_=>g_.includes(v));return g.includes(S[ax])?S[ax]:Math.round(g.reduce((a,b)=>a+b,0)/g.length*2)/2;};
     flat.forEach(f=>{let t=val(f.c[ax]);if(f.it.room){const r=f.it.room.r,lo=r[ax]+.8,hi=r[ax]+r[ax+2]-.8;t=clamp(t,lo,hi);}const c=f.c.slice();c[ax]=t;f.c=c;});});
   const segs=[],br=[];
-  const nearest=c=>{let best={d:man(c,S),seg:null,P:S};
+  const seeded=!!(o.seeds&&o.seeds.length);
+  const nearest=c=>{let best=seeded?{d:1e9,seg:null,P:S}:{d:man(c,S),seg:null,P:S};
     segs.forEach(s=>{const P=s.hz?[clamp(c[0],s.a,s.b),s.c]:[s.c,clamp(c[1],s.a,s.b)];const dd=man(c,P);if(dd<best.d-1e-6)best={d:dd,seg:s,P};});return best;};
   const addSegs=(pts,own)=>{for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1];if(Math.abs(a[1]-b[1])<1e-6&&Math.abs(a[0]-b[0])>1e-6)segs.push({hz:1,c:a[1],a:Math.min(a[0],b[0]),b:Math.max(a[0],b[0]),own});
     else if(Math.abs(a[0]-b[0])<1e-6&&Math.abs(a[1]-b[1])>1e-6)segs.push({hz:0,c:a[0],a:Math.min(a[1],b[1]),b:Math.max(a[1],b[1]),own});}};
+  if(seeded)o.seeds.forEach(pl=>addSegs(pl,null));
   let guard=0;
   while(flat.length&&guard++<600){
     let bi=0,bb=null;
@@ -173,6 +180,12 @@ const EXH={bath:1,wash:1,kitchen:1,laundry:1,lab:1,chemstore:1,paint:1,battery:1
 const needExh=r=>!NOT(r)&&r.t!=='ext'&&r.t!=='off'&&r.st!=='sealed'&&!!EXH[r.eq];
 const needPow=r=>!NOT(r)&&r.t!=='ext'&&r.st!=='sealed'&&!['vest','hatch','store','cabinrow','moonpool','shaft','jetty','tcards','cargo','paint','linen','cold','freezer','old'].includes(r.eq);
 
+/* todo comodo recebe cabo; cabine lacrada ou sala desativada = circuito isolado (tracejado). Uma cabine do deck B continua com tensao. */
+const isDead=r=>r.t==='off'||r.st==='sealed';
+function drops(rooms,except){const out=[];rooms.forEach(r=>{if(except&&except.includes(r.id))return;
+    if(r.cab&&r.d&&r.d.length){r.d.forEach((dd,i)=>out.push({room:r.id,door:i,dead:isDead(r)&&!(r.id==='lb_c6'&&i===1)}));return;}
+    out.push({room:r.id,dead:isDead(r)});});return out;}
+
 const CHASE_V=[50.5,40.5];        /* prumada de exaustao de processo: cellar, module, gas vent do weather */
 const BLOCK_V=[24.5,21.5];        /* prumada de ar-condicionado do bloco (module -> deck E) */
 const BLOCK_V_LQ=[22.5,9.5];      /* a mesma prumada, em coordenadas do deck do alojamento */
@@ -180,14 +193,16 @@ const P1=[28.5,26],P1_LQ=[26.5,14]; /* prumada eletrica no nucleo do bloco */
 
 function vent(S,id){const d=S.DECKS[id];if(!d)return null;
   const rm=f=>d.rooms.filter(f).map(r=>r.id);
+  const V=window.StationVent,vd=V&&V.deck(id);
+  const seeds=k=>vd?vd.trunks.filter(t=>!k||t[0]===k).map(t=>t[1]):null;
   const out={title:'VENTILATION',trees:[],units:[],risers:[]};
   if(id==='module'){
-    out.trees.push({k:'s',src:{room:'mb_hvac'},to:[...rm(r=>r.r[0]+r.r[2]<=47.2&&needSup(r)&&r.id!=='mb_hvac'),BLOCK_V]});
-    out.trees.push({k:'x',src:{pt:CHASE_V},to:rm(r=>r.r[0]>=48.5&&needExh(r)),rev:true});
+    out.trees.push({k:'s',src:{room:'mb_hvac'},seeds:seeds('s'),to:rm(r=>r.r[0]+r.r[2]<=47.2&&needSup(r)&&r.id!=='mb_hvac')});
+    out.trees.push({k:'x',src:{pt:CHASE_V},seeds:seeds('x'),to:rm(r=>r.r[0]>=48.5&&needExh(r)),rev:true});
     out.units.push({room:'mb_hvac',t:'ahu',lbl:'AHU-1'});
     out.risers.push({x:BLOCK_V[0],y:BLOCK_V[1],dir:'up',to:'L-06 · DECKS A–E',k:'s'},{x:CHASE_V[0],y:CHASE_V[1],dir:'ud',to:'L-03 ↓ · L-07 ↑ GAS VENT',k:'x'});
   }else if(id==='cellar'){
-    out.trees.push({k:'x',src:{pt:CHASE_V},to:rm(r=>needExh(r)||['cd12','cd_lube','cd_wks','cd_egen','cd1'].includes(r.id)),rev:true});
+    out.trees.push({k:'x',src:{pt:CHASE_V},seeds:seeds('x'),to:rm(r=>needExh(r)||['cd12','cd_lube','cd_wks','cd_egen','cd1'].includes(r.id)),rev:true});
     out.units.push({room:'cd1',t:'fan',lbl:'INTAKE'},{room:'cd_egen',t:'fan',lbl:'EXH'});
     out.risers.push({x:CHASE_V[0],y:CHASE_V[1],dir:'up',to:'L-05 · GAS VENT',k:'x'});
   }else if(id==='weather'){
@@ -195,15 +210,15 @@ function vent(S,id){const d=S.DECKS[id];if(!d)return null;
     out.risers.push({x:CHASE_V[0],y:CHASE_V[1],dir:'dn',to:'L-05 · PROCESS EXHAUST',k:'x'});
   }else if(/^lq/.test(id)){
     const src=id==='lqE'?{room:'lqE4'}:{pt:BLOCK_V_LQ};
-    out.trees.push({k:'s',src,to:rm(r=>needSup(r)&&!(id==='lqE'&&r.id==='lqE4'))});
-    const ex=rm(needExh);if(ex.length)out.trees.push({k:'x',src:{pt:BLOCK_V_LQ},to:ex,rev:true});
+    out.trees.push({k:'s',src,seeds:seeds(),to:rm(r=>needSup(r)&&!(id==='lqE'&&r.id==='lqE4'))});
+    const ex=rm(needExh);if(ex.length)out.trees.push({k:'x',src:{pt:BLOCK_V_LQ},seeds:seeds(),to:ex,rev:true});
     if(id==='lqE'){out.units.push({room:'lqE4',t:'ahu',lbl:'AHU-2'});out.risers.push({x:BLOCK_V_LQ[0],y:BLOCK_V_LQ[1],dir:'dn',to:'DECK D ↓ · ROOF ↑',k:'s'});}
     else out.risers.push({x:BLOCK_V_LQ[0],y:BLOCK_V_LQ[1],dir:'ud',to:({lqD:'DECK E ↑ · DECK C ↓',lqC:'DECK D ↑ · DECK B ↓',lqB:'DECK C ↑ · DECK A ↓',lqA:'DECK B ↑ · MODULE ↓'})[id],k:'s'});
   }
   return out;}
 
 function power(S,id){const d=S.DECKS[id];if(!d)return null;
-  const rm=f=>d.rooms.filter(f).map(r=>r.id);
+  const side=f=>d.rooms.filter(f);
   const out={title:'POWER',nets:[],units:[],risers:[],lines:[]};
   if(id==='cellar'){
     const gx=[5.5,10.4,15.2];
@@ -212,20 +227,21 @@ function power(S,id){const d=S.DECKS[id];if(!d)return null;
     out.units.push({x:22.5,y:25,t:'sw',lbl:'MSB'},{room:'cd_stk',t:'bat',lbl:'BATT'},{room:'cd_egen',t:'gen',lbl:'EG'});
     out.lines.push({k:'hv',pts:[[22.5,26],[22.5,27],[28.5,27]]});
     out.nets.push({k:'em',src:{room:'cd_egen'},to:['cd10']});
-    out.nets.push({k:'lv',src:{pt:[22.5,27]},to:rm(r=>needPow(r)&&!['cd1','cd10','cd_stk','cd_egen','cd_rsk','cd15'].includes(r.id))});
+    out.nets.push({k:'lv',all:true,src:{pt:[22.5,27]},to:drops(d.rooms,['cd1','cd10','cd_egen'])});
     out.risers.push({x:P1[0],y:P1[1],dir:'up',to:'L-05 · MODULE',k:'hv'});
   }else if(id==='module'){
     out.units.push({room:'md_trf',t:'xfmr',lbl:'T1'},{room:'mb_ups',t:'ups',lbl:'UPS'},{room:'md2',t:'panel',lbl:'CTRL'});
     out.nets.push({k:'hv',src:{pt:P1},to:['md_trf']});
-    out.nets.push({k:'lv',src:{room:'md_trf'},to:rm(r=>r.r[0]>=48.5&&needPow(r)&&r.id!=='md_trf')});
-    out.nets.push({k:'lv',src:{pt:P1},to:rm(r=>r.r[0]+r.r[2]<=47.2&&needPow(r))});
+    out.nets.push({k:'lv',all:true,src:{room:'md_trf'},to:drops(side(r=>r.r[0]>=48.5),['md_trf'])});
+    out.nets.push({k:'lv',all:true,src:{pt:P1},to:drops(side(r=>r.r[0]<48.5))});
     out.risers.push({x:P1[0],y:P1[1],dir:'ud',to:'L-06 ↑ · L-03 ↓',k:'hv'});
   }else if(/^lq/.test(id)){
-    out.nets.push({k:'lv',src:{pt:P1_LQ},to:rm(needPow)});
-    out.units.push({x:P1_LQ[0]-1.6,y:P1_LQ[1],t:'panel',lbl:'DB'});
+    out.nets.push({k:'lv',all:true,src:{pt:P1_LQ},to:drops(d.rooms)});
+    out.units.push({x:P1_LQ[0],y:P1_LQ[1]+2.8,t:'panel',lbl:'DB'});
     out.risers.push({x:P1_LQ[0],y:P1_LQ[1],dir:id==='lqE'?'dn':'ud',to:({lqE:'DECK D ↓',lqD:'DECK E ↑ · DECK C ↓',lqC:'DECK D ↑ · DECK B ↓',lqB:'DECK C ↑ · DECK A ↓',lqA:'DECK B ↑ · MODULE ↓'})[id],k:'hv'});
   }else if(id==='weather'){
     out.units.push({x:30,y:3,t:'panel',lbl:'CRANE'},{x:92,y:3,t:'panel',lbl:'CRANE'},{x:82,y:52,t:'panel',lbl:'CRANE'});
+    out.nets.push({k:'lv',all:true,src:{pt:[37,26.5]},to:drops(d.rooms,['wd_hb'])});
     out.risers.push({x:P1[0],y:P1[1],dir:'dn',to:'L-05 · MODULE',k:'hv'});
   }
   return out;}
@@ -233,7 +249,7 @@ function power(S,id){const d=S.DECKS[id];if(!d)return null;
 /* ---------- resultado pro renderer ---------- */
 function forDeck(S,id,kind){
   const cfg=kind==='vent'?vent(S,id):kind==='power'?power(S,id):null;if(!cfg)return null;const d=S.DECKS[id];
-  const res={kind,title:cfg.title,paths:[],vent:[],units:[],risers:cfg.risers||[],lines:cfg.lines||[],hi:{}};
+  const res={kind,deck:id,title:cfg.title,paths:[],vent:[],units:[],risers:cfg.risers||[],lines:cfg.lines||[],hi:{},crawl:kind==='vent'&&window.StationVent?window.StationVent.deck(id):null};
   (cfg.trees||[]).forEach(t=>{const r=ventTree(d,t);if(!r)return;res.vent.push(r);if(t.src.room)res.hi[t.src.room]=1;r.pieces.forEach(b=>{if(b.room)res.hi[b.room]=1;});});
   (cfg.nets||[]).forEach(n=>{const r=net(d,Object.assign({},n,{kind:n.k}));if(!r)return;res.paths.push(r);
     if(n.src.room)res.hi[n.src.room]=1;r.branches.forEach(b=>{if(b.room)res.hi[b.room]=1;});});

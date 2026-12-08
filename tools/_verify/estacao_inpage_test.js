@@ -15,7 +15,7 @@ setTimeout(async()=>{
     ok('sala aberta nao mostra LOCKED/UNLOCKED',!/LOCKED/i.test(document.getElementById('scene').innerText));
     ok('cartao mostra o nome da sala',/WELLBAY/i.test($('ncard').innerHTML));
     click(document.querySelector('#planwrap [data-room="md8"]'));
-    ok('sala selada tambem nao mostra LOCKED',!/LOCKED/i.test(document.getElementById('scene').innerText)&&!document.getElementById('recStat'));
+    ok('sala selada tambem nao mostra LOCKED',!/LOCKED/i.test(document.getElementById('scene').innerText)&&(!document.getElementById('recStat')||document.getElementById('recStat').style.display==='none'));
     ok('sala oculta nao existe no DOM',!document.querySelector('#planwrap [data-room="md9"]'));
     ok('nenhum nivel submerso na pagina',!/SUBMERGED|NOT SURVEYED/.test(document.getElementById('scene').innerText));
     ok('nada de survey nem porcentagem na tela',!/survey|levantad|\d+\s?%|\bTOTAL\b/i.test(document.getElementById('scene').innerText)&&!/\d+%/.test(document.getElementById('stack').textContent));
@@ -105,6 +105,27 @@ setTimeout(async()=>{
     ok('cotas do bloco: A +44, B +48, C +52, D +56, E +60 e weather = deck C',['+44','+48','+52','+56','+60'].every(c=>$('stack').textContent.indexOf(c)>=0)&&!/[+]58|[+]46/.test($('stack').textContent)&&/WEATHER = DECK C/.test($('stack').textContent));
     {const pw=()=>$('planwrap').innerHTML;$('btnLyVent').click();await sleep(400);ok('aba VENT escurece o mapa e mostra a rede',/VENTILATION/.test(pw())&&/rgba[(]10,10,9/.test(pw()));
      $('btnLyPower').click();await sleep(400);ok('aba POWER troca a rede',/>POWER</.test(pw())&&!/>VENTILATION</.test(pw()));
+    {const sv=()=>$('planwrap').querySelector('svg.cur'),nc=id=>sv().querySelector('[data-vn="'+id+'"]'),card=()=>$('ncard').textContent,tap=el=>el&&el.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+     click($('stack').querySelector('[data-lvl="module"]'));await sleep(300);$('btnLyVent').click();await sleep(500);
+     ok('dutos: escotilhas aparecem onde ja foi revelado',!!nc('H-M3')&&!!nc('H-M4'));
+     ok('dutos: nada em sala oculta',!nc('H-M1'));
+     tap(nc('H-M3'));await sleep(300);ok('dutos: clicar na escotilha mostra o cartao',/ACCESS HATCH H-M3/.test(card())&&/SCREWED/.test(card()));
+     ok('dutos: etiqueta de manutencao no cartao',/MAINTENANCE TAG/.test(card()));
+     tap(nc('H-M4'));await sleep(300);ok('dutos: segunda saida traca a rota',/ROUTE H-M3/.test(card())&&/about [0-9]+ min/.test(card())&&!!sv().querySelector('.vroute'));
+     tap(nc('D-M3'));await sleep(250);ok('dutos: damper mostra estado',/FIRE DAMPER D-M3/.test(card())&&/OPEN/.test(card()));
+     sessionRef.child('station/vent/state/D-M3').set('closed');await sleep(400);ok('dutos: Guardiao fecha o damper e o cartao muda',/CLOSED/.test(card()));
+     ok('dutos: rota recalcula com o damper fechado',/ROUTE H-M3|NO WAY THROUGH H-M3/.test(card()));
+     sessionRef.child('station/vent/state/D-M3').set(null);await sleep(200);
+     sessionRef.child('station/vent/pulse/t1').set({id:'DP-M2',at:Date.now()});await sleep(500);ok('dutos: evento do sensor avisa na faixa',/DP-M2/.test($('recStat').textContent));
+     ok('dutos: terminal nao desenha marcador do Guardiao',!/c51d2b/.test($('planwrap').innerHTML));
+     $('btnLyPower').click();await sleep(400);ok('energia: cabos finos ate dentro dos comodos',($('planwrap').innerHTML.match(/stroke-width=".7"/g)||[]).length>0);
+     ok('camadas: sem legenda da planta embaixo',getComputedStyle($('planKey')).display==='none');
+     $('btnLyVent').click();await sleep(300);
+     tap(nc('H-M3'));await sleep(200);tap(nc('H-M4'));await sleep(300);$('btnFull').click();await sleep(600);
+     {const rd=$('recdesc');ok('dutos: em tela cheia a ficha vai pra faixa',/ACCESS HATCH H-M4/.test(rd.textContent)&&/MAINTENANCE TAG|SCREWED|HINGED/.test(rd.textContent)&&/ROUTE H-M3/.test(rd.textContent));
+      ok('dutos: ficha cabe na faixa',rd.scrollHeight<=rd.clientHeight+1);
+      tap(rd.querySelector('[data-vc="clear"]'));await sleep(300);ok('dutos: CLEAR ROUTE funciona em tela cheia',!/ROUTE H-M3/.test($('recdesc').textContent));}
+     $('btnFull').click();await sleep(500);}
      $('btnLyStruct').click();await sleep(400);ok('STRUCTURE volta o mapa normal',!/rgba[(]10,10,9/.test(pw()));}
     // tema claro/escuro
     click($('btnTheme'));ok('tema claro liga',document.documentElement.getAttribute('data-theme')==='light'&&/DARK/.test($('themeLbl').textContent));

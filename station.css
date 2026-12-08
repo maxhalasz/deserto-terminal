@@ -333,3 +333,30 @@ body.full .pen{display:none}
 .vflow{stroke-dasharray:4 14;animation:vflow 1.2s linear infinite}
 @keyframes vflow{to{stroke-dashoffset:-18}}
 @media (prefers-reduced-motion:reduce){.vflow{animation:none}}
+/* VENT explorável: rota traçada e cartão de componente */
+.vroute{stroke-dasharray:9 7;animation:vroute .9s linear infinite}
+@keyframes vroute{to{stroke-dashoffset:-16}}
+@media (prefers-reduced-motion:reduce){.vroute{animation:none}}
+#ncard .vkv{position:relative;z-index:2;margin-top:6px;font-size:12.5px;line-height:1.5}
+#ncard .vtag{position:relative;z-index:2;margin-top:8px;padding-top:6px;border-top:1px dashed rgba(60,50,40,.35);font-size:12px;color:#7a3a22}
+#ncard .vchips{position:relative;z-index:2;margin-top:9px;display:flex;gap:6px;flex-wrap:wrap}
+#ncard .vchip{border:1px solid #2f2a22;padding:2px 8px;font-size:11px;letter-spacing:.08em;cursor:pointer;background:rgba(0,0,0,.04)}
+#ncard .vchip:hover{background:#2f2a22;color:#f3ecd9}
+/* ficha de duto: cabe acima da aba SHARED do caderno */
+#ncard.vcard{max-height:246px;overflow-y:auto;scrollbar-width:thin;padding-bottom:12px}
+#ncard.vcard h4{margin:9px 0 3px;font-size:18px}
+#ncard.vcard .vkv{margin-top:4px;font-size:12px;line-height:1.4}
+#ncard.vcard .vtag{margin-top:6px;padding-top:4px;font-size:11.5px;line-height:1.35}
+#ncard.vcard .vchips{margin-top:6px}
+/* a mesma ficha em tela cheia, correndo na horizontal */
+body.full.lyvent #planwrap{height:680px}
+body.full.lyvent #recstrip{top:742px}
+body.full.lyvent #recdesc{top:778px;height:68px}
+body.full #recdesc.vrd{overflow-y:auto;line-height:1.5}
+#recdesc.vrd b{font-weight:600;letter-spacing:.1em;margin-right:12px}
+#recdesc.vrd .vkv,#recdesc.vrd .vtag{display:inline;margin-right:12px}
+#recdesc.vrd .vtag{color:var(--live)}
+#recdesc.vrd .vchips{display:inline-flex;gap:6px;vertical-align:baseline}
+#recdesc.vrd .vchip{border:1px solid var(--live);color:var(--live);padding:0 8px;font-size:10.5px;letter-spacing:.12em;cursor:pointer;white-space:nowrap}
+#recdesc.vrd .vchip:hover{background:var(--live);color:var(--livetext)}
+#recStat.vev{color:#ff7a3c;border-color:#ff7a3c}

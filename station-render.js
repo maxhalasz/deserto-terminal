@@ -54,9 +54,16 @@ function propThumb(it,size){
 
 function plan(deck,st,o){
   const id=o.id||'sp',PW=o.W,bb=deck.bbox;
-  const padL=36,padT=36,padR=30,keyH=o.key===false?0:50;
+  const padL=36,padR=30,keyH=o.key===false?0:50;
+  /* VENT/POWER: a legenda da camada fica em cima; em planta estreita ela quebra em varias linhas e a planta desce junto */
+  let padT=36;
+  if(st.layer&&st.sys){let x=padL+st.sys.title.length*9+16,rows=0;
+    (st.layer==='power'?[60,84,40,52]:[68,46,52,40,46,26,44,60]).forEach(w=>{if(x+w+30>PW-6){x=padL;rows++;}x+=w+34;});
+    if(x+80>PW-6)rows++;padT=44+rows*14;}
   /* titulo do desenho: numa linha so quando cabe ao lado da escala; em planta estreita (alojamento) desce pra linha propria */
-  const ttl=`${deck.dwg} · ${String(deck.name).toUpperCase()} ${deck.elev} · SCALE 1:500 @A1`,stackT=(PW-padL-padR)<ttl.length*5.4+260,botH=50+keyH+(stackT?16:0);
+  const mkTtl=elev=>`${deck.dwg} · ${String(deck.name).toUpperCase()} ${elev} · SCALE 1:500 @A1`;
+  let ttl=mkTtl(deck.elev);if(ttl.length*5.4>PW-padL-4)ttl=mkTtl(String(deck.elev).split(' · ')[0]); /* nao cabe nem em linha propria: sai o complemento da cota */
+  const stackT=(PW-padL-padR)<ttl.length*5.4+260,botH=50+keyH+(stackT?16:0);
   let px=Math.min((PW-padL-padR)/bb[2],((o.maxH||9999)-padT-botH)/bb[3],o.maxPx||14);px=Math.floor(px*100)/100;
   const ox=padL-bb[0]*px,oy=padT-bb[1]*px,H=Math.ceil(padT+bb[3]*px+botH);
   const X=v=>ox+v*px,Y=v=>oy+v*px,P=m=>m*px;
@@ -135,20 +142,68 @@ function plan(deck,st,o){
         s_+=`L${f(b_[0]+(a_[0]-b_[0])/l1*t)} ${f(b_[1]+(a_[1]-b_[1])/l1*t)}Q${f(b_[0])} ${f(b_[1])} ${f(b_[0]+(c_[0]-b_[0])/l2*t)} ${f(b_[1]+(c_[1]-b_[1])/l2*t)}`;}
       return s_+`L${f(p[p.length-1][0])} ${f(p[p.length-1][1])}`;};
     if(!power){
-      /* ---------- VENT ---------- */
+      /* ---------- VENT ----------
+         troncos rastejaveis (grossos, com flanges) + ramais finos que nao dao passagem + componentes clicaveis */
+      const cw=sy.crawl,V=window.StationVent,states=st.vstate||{};
+      /* ramais finos */
       sy.vent.forEach(v=>{const col=v.k==='x'?OR:CR;
         const ok=p=>p.room?roomVis(p.room):ptVis(p.pts[p.pts.length-1][0],p.pts[p.pts.length-1][1]);
         const ps=v.pieces.filter(p=>ok(p)&&ptVis(p.from[0],p.from[1])).sort((a_,b_)=>b_.load-a_.load);
         let body='',flow='',spur='',mk='';
-        ps.forEach(p=>{const w=Math.max(2.4,Math.min(8,1.6+1.35*Math.sqrt(p.load)));
-          body+=`<path d="${soft(p.pts,10)}" stroke="${col}" stroke-width="${f(w)}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+        ps.forEach(p=>{const w=Math.max(1.5,Math.min(3,1+.55*Math.sqrt(p.load)));
+          body+=`<path d="${soft(p.pts,8)}" stroke="${col}" stroke-width="${f(w)}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
           const fp=v.rev?p.pts.slice().reverse():p.pts;
-          flow+=`<path class="vflow" d="${soft(fp,10)}" stroke="${DK}" stroke-width="1" fill="none" opacity=".75"/>`;});
+          if(w>2)flow+=`<path class="vflow" d="${soft(fp,8)}" stroke="${DK}" stroke-width=".8" fill="none" opacity=".7"/>`;});
         v.terms.forEach(t=>{if(t.room?!roomVis(t.room):!ptVis(t.x,t.y))return;const x=X(t.x),y=Y(t.y);
-          if(t.t==='wall'){spur+=`<path d="${soft(t.spur,6)}" stroke="${col}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
-            const vert=t.nx!==0,dx=t.nx*1.8,dy=t.ny*1.8;mk+=`<rect x="${f(vert?x-1.8+dx:x-7)}" y="${f(vert?y-7:y-1.8+dy)}" width="${vert?3.6:14}" height="${vert?14:3.6}" fill="${col}"/>`;}
-          else mk+=v.k==='x'?`<g stroke="${col}" stroke-width="1.5" fill="${DK}"><circle cx="${f(x)}" cy="${f(y)}" r="4.6"/><path d="M${f(x-2.6)} ${f(y)}h5.2M${f(x)} ${f(y-2.6)}v5.2"/></g>`:`<circle cx="${f(x)}" cy="${f(y)}" r="4.4" stroke="${col}" stroke-width="1.7" fill="${DK}"/>`;});
+          if(t.t==='wall'){spur+=`<path d="${soft(t.spur,5)}" stroke="${col}" stroke-width="1.2" fill="none" stroke-linecap="round"/>`;
+            const vert=t.nx!==0,dx=t.nx*1.8,dy=t.ny*1.8;mk+=`<rect x="${f(vert?x-1.5+dx:x-6)}" y="${f(vert?y-6:y-1.5+dy)}" width="${vert?3:12}" height="${vert?12:3}" fill="${col}"/>`;}
+          else mk+=v.k==='x'?`<g stroke="${col}" stroke-width="1.2" fill="${DK}"><circle cx="${f(x)}" cy="${f(y)}" r="3.4"/><path d="M${f(x-2)} ${f(y)}h4M${f(x)} ${f(y-2)}v4"/></g>`:`<circle cx="${f(x)}" cy="${f(y)}" r="3.3" stroke="${col}" stroke-width="1.4" fill="${DK}"/>`;});
         g+=`<g pointer-events="none">${spur}${body}${flow}${mk}</g>`;});
+      if(cw){
+        /* troncos */
+        let body='',tick='',flow='',noisy='',hit='';
+        cw.trunks.forEach(([k,pl],ti)=>{const col=k==='x'?OR:CR;
+          for(let i=0;i<pl.length-1;i++){const a_=pl[i],b_=pl[i+1],m=[(a_[0]+b_[0])/2,(a_[1]+b_[1])/2];if(!(ptVis(m[0],m[1])||ptVis(a_[0],a_[1])&&ptVis(b_[0],b_[1])))continue;
+            const x1=X(a_[0]),y1=Y(a_[1]),x2=X(b_[0]),y2=Y(b_[1]),hz=Math.abs(y1-y2)<.5,L=d2([x1,y1],[x2,y2]);
+            const sel=st.vsel===sy.deck+':'+ti;
+            body+=`<path d="M${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}" stroke="${sel?'#fff6c8':col}" stroke-width="8" fill="none" stroke-linecap="square"/>`;
+            const step=P(2.6);for(let s_=step/2+4;s_<L-5;s_+=step){const px_=x1+(x2-x1)*s_/L,py_=y1+(y2-y1)*s_/L;tick+=hz?`M${f(px_)} ${f(py_-4)}v8`:`M${f(px_-4)} ${f(py_)}h8`;}
+            flow+=`<path class="vflow" d="M${f(k==='x'?x2:x1)} ${f(k==='x'?y2:y1)}L${f(k==='x'?x1:x2)} ${f(k==='x'?y1:y2)}" stroke="${DK}" stroke-width="1.6" fill="none" opacity=".55"/>`;
+            hit+=`<path data-vs="${sy.deck}:${ti}" d="M${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}" stroke="transparent" stroke-width="14" fill="none" pointer-events="stroke" style="cursor:pointer"/>`;}});
+        cw.loud.forEach(([p,q])=>{if(!(ptVis(p[0],p[1])&&ptVis(q[0],q[1])))return;const x1=X(p[0]),y1=Y(p[1]),x2=X(q[0]),y2=Y(q[1]),L=d2([x1,y1],[x2,y2]),hz=Math.abs(y1-y2)<.5,n=Math.max(4,Math.round(L/4));
+          let z='';for(let i=0;i<=n;i++){const px_=x1+(x2-x1)*i/n,py_=y1+(y2-y1)*i/n,o=(i%2?-3:3)*(i===0||i===n?0:1);z+=(i?'L':'M')+f(px_+(hz?0:o))+' '+f(py_+(hz?o:0));}
+          noisy+=`<path d="${z}" stroke="${DK}" stroke-width="1.8" fill="none"/>`;});
+        g+=`<g pointer-events="none">${body}<path d="${tick}" stroke="${DK}" stroke-width="1.3" fill="none"/>${flow}${noisy}</g>${hit}`;
+        /* rota tracada pelo jogador */
+        if(st.vroute&&st.vroute.segs&&st.vroute.segs[sy.deck]){const col=st.vroute.ok?'#5fe07e':'#ff5a4a';
+          st.vroute.segs[sy.deck].forEach(pts=>{g+=`<path class="vroute" d="${soft(pts,8)}" stroke="${col}" stroke-width="4" fill="none" stroke-linecap="round" pointer-events="none"/>`;});}
+        /* componentes */
+        const dirAt=(x,y)=>{for(const [,pl] of cw.trunks)for(let i=0;i<pl.length-1;i++){const a_=pl[i],b_=pl[i+1],L=d2(a_,b_),t=((x-a_[0])*(b_[0]-a_[0])+(y-a_[1])*(b_[1]-a_[1]))/(L*L);if(t>=-.01&&t<=1.01&&d2([x,y],[a_[0]+(b_[0]-a_[0])*t,a_[1]+(b_[1]-a_[1])*t])<.1)return Math.abs(a_[1]-b_[1])<.05?'h':'v';}return 'h';};
+        let nodes='';
+        cw.list.forEach(n=>{if(!ptVis(n.x,n.y))return;const x=X(n.x),y=Y(n.y),state=V.stateOf(n,states),sel=st.vsel===n.id||st.vA===n.id;let s_='';
+          if(n.t==='H'){const col=state==='sealed'?'#e0483a':CR;s_=`<rect x="${f(x-7)}" y="${f(y-7)}" width="14" height="14" fill="${DK}" stroke="${col}" stroke-width="1.8"/>`;
+            if(state==='hinged')s_+=`<path d="M${f(x-7)} ${f(y+7)}L${f(x+7)} ${f(y-7)}" stroke="${col}" stroke-width="1.4"/>`;
+            else if(state==='screwed')s_+=`<g fill="${col}"><circle cx="${f(x-3.8)}" cy="${f(y-3.8)}" r="1.4"/><circle cx="${f(x+3.8)}" cy="${f(y-3.8)}" r="1.4"/><circle cx="${f(x-3.8)}" cy="${f(y+3.8)}" r="1.4"/><circle cx="${f(x+3.8)}" cy="${f(y+3.8)}" r="1.4"/></g>`;
+            else s_+=`<path d="M${f(x-7)} ${f(y-7)}L${f(x+7)} ${f(y+7)}M${f(x+7)} ${f(y-7)}L${f(x-7)} ${f(y+7)}" stroke="${col}" stroke-width="1.6"/>`;}
+          else if(n.t==='D'){const hz=dirAt(n.x,n.y)==='h',cl=state==='closed';s_=`<circle cx="${f(x)}" cy="${f(y)}" r="7.6" fill="${DK}" stroke="${cl?'#e0483a':CR}" stroke-width="1.6"/>`;
+            s_+=cl?`<path d="${hz?`M${f(x)} ${f(y-9)}v18`:`M${f(x-9)} ${f(y)}h18`}" stroke="#e0483a" stroke-width="3.4"/>`:`<path d="M${f(x-4.6)} ${f(y+(hz?2.4:-4.6))}L${f(x+4.6)} ${f(y+(hz?-2.4:4.6))}" stroke="${CR}" stroke-width="1.6"/>`;}
+          else if(n.t==='F'){const run=state==='run',col=run?'#e0483a':'#8d897d';s_=`<circle cx="${f(x)}" cy="${f(y)}" r="8.6" fill="${DK}" stroke="${col}" stroke-width="1.8"/><g>`;
+            [0,120,240].forEach(a_=>{const r=a_*Math.PI/180;s_+=`<path d="M${f(x)} ${f(y)}q${f(7*Math.cos(r+.9))} ${f(7*Math.sin(r+.9))} ${f(7*Math.cos(r))} ${f(7*Math.sin(r))}" fill="${col}"/>`;});
+            s_+=(run&&!st.reduced?`<animateTransform attributeName="transform" type="rotate" from="0 ${f(x)} ${f(y)}" to="360 ${f(x)} ${f(y)}" dur="0.8s" repeatCount="indefinite"/>`:'')+`</g>`;}
+          else if(n.t==='S')s_=`<path d="M${f(x)} ${f(y-7)}L${f(x+7)} ${f(y)}L${f(x)} ${f(y+7)}L${f(x-7)} ${f(y)}Z" fill="${DK}" stroke="${AM}" stroke-width="1.6"/><circle cx="${f(x)}" cy="${f(y)}" r="1.8" fill="${AM}"/>`;
+          else if(n.t==='E'){const hz=dirAt(n.x,n.y)==='h';s_=`<rect x="${f(hz?x-2.4:x-8)}" y="${f(hz?y-8:y-2.4)}" width="${hz?4.8:16}" height="${hz?16:4.8}" fill="${CR}" stroke="${DK}" stroke-width="1"/>`;}
+          else return;
+          if(sel)s_+=`<circle cx="${f(x)}" cy="${f(y)}" r="13" fill="none" stroke="#fff6c8" stroke-width="1.8" stroke-dasharray="4 3"/>`;
+          nodes+=`<g data-vn="${n.id}" pointer-events="all" style="cursor:pointer"><circle cx="${f(x)}" cy="${f(y)}" r="12" fill="transparent"/>${s_}</g>`;});
+        g+=nodes;
+        if(st.vroute){[['A',st.vroute.from],['B',st.vroute.to]].forEach(([lb,id_])=>{const n=V.NODES[id_];if(!n||n.deck!==sy.deck||!ptVis(n.x,n.y))return;const x=X(n.x),y=Y(n.y);
+            g+=`<g pointer-events="none"><rect x="${f(x+8)}" y="${f(y-20)}" width="13" height="13" fill="#fff6c8"/><text x="${f(x+14.5)}" y="${f(y-10)}" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="11" fill="${DK}">${lb}</text></g>`;});}
+      }
+      /* eventos dos sensores de pressao */
+      (st.pulses||[]).forEach(p=>{if(!ptVis(p.x,p.y))return;const x=X(p.x),y=Y(p.y);
+        g+=`<g pointer-events="none"><circle cx="${f(x)}" cy="${f(y)}" r="11" fill="none" stroke="#ff7a3c" stroke-width="2.4">${st.reduced||!p.fresh?'':`<animate attributeName="r" values="7;30" dur="1.4s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0" dur="1.4s" repeatCount="indefinite"/>`}</circle><circle cx="${f(x)}" cy="${f(y)}" r="4.2" fill="#ff7a3c" opacity="${p.fresh?1:.55}"/></g>`;});
+      /* marcador oculto: so o painel do Guardiao passa */
+      if(st.marker&&st.marker.deck===sy.deck){const x=X(st.marker.x),y=Y(st.marker.y);g+=`<g pointer-events="none"><circle cx="${f(x)}" cy="${f(y)}" r="9" fill="#c51d2b" stroke="#fff" stroke-width="2"/><path d="M${f(x-3.5)} ${f(y-3.5)}l7 7M${f(x+3.5)} ${f(y-3.5)}l-7 7" stroke="#fff" stroke-width="1.8"/></g>`;}
     }else{
       /* ---------- POWER ----------
          A rede inteira e deslocada por um vetor fixo (BT pra um lado do corredor, AT pro outro): assim os cantos e derivacoes continuam ligados. */
@@ -157,7 +212,7 @@ function plan(deck,st,o){
       const path=pts=>pts.map((p,i)=>(i?'L':'M')+f(X(p[0]))+' '+f(Y(p[1]))).join('');
       sy.paths.slice().sort((a_,b_)=>(a_.k==='hv'?1:0)-(b_.k==='hv'?1:0)).forEach(n=>{const hv=n.k==='hv',em=n.k==='em',s_=shift(n.k),mv=p=>[p[0]+s_[0],p[1]+s_[1]];
         const E=n.edges.filter(e=>corrVis(e.a[0],e.a[1])&&corrVis(e.b[0],e.b[1]));
-        let d='',stub='',jn='',rung='',bd='';
+        let d='',stub='',jn='',rung='',bd='',thin='',deadp='',lamps='';
         const deg={},key=p=>p[0].toFixed(2)+','+p[1].toFixed(2);
         E.forEach(e=>{d+=path([mv(e.a),mv(e.b)]);[e.a,e.b].forEach(p=>{const k=key(p);(deg[k]=deg[k]||{n:0,p}).n++;});});
         if(!hv)E.forEach(e=>{const a_=mv(e.a),b_=mv(e.b),hz=Math.abs(a_[1]-b_[1])<.01,i=hz?0:1,lo=Math.min(a_[i],b_[i]),hi=Math.max(a_[i],b_[i]);
@@ -168,14 +223,15 @@ function plan(deck,st,o){
         n.branches.forEach(b=>{if(!roomVis(b.room))return;
           /* da bandeja ao quadro num L so: corre na bandeja ate a altura do quadro e entra reto (sem idas e voltas na porta) */
           const P0=mv(b.pts[0]),D=b.pts[1],t0=(b.terms||[])[0];if(!D||!t0)return;const Q=[t0.x,t0.y],vert=Math.abs(D[1]-b.pts[0][1])>Math.abs(D[0]-b.pts[0][0]);
-          stub+=path([P0,vert?[Q[0],P0[1]]:[P0[0],Q[1]],Q]);
+          const sp=path([P0,vert?[Q[0],P0[1]]:[P0[0],Q[1]],Q]);if(b.dead)deadp+=sp;else stub+=sp;
+          if(b.drop){const dp=path(b.drop),end=b.drop[b.drop.length-1],lx=X(end[0]),ly=Y(end[1]);if(b.dead){deadp+=dp;lamps+=`<circle cx="${f(lx)}" cy="${f(ly)}" r="2.2" fill="${DK}" stroke="${AM}" stroke-width=".8" opacity=".45"/>`;}else{thin+=dp;lamps+=`<circle cx="${f(lx)}" cy="${f(ly)}" r="2.4" fill="${AM}"/>`;}}
           (b.terms||[]).forEach(t=>{const x=X(t.x),y=Y(t.y);
-            bd+=`<rect x="${f(x-4.6)}" y="${f(y-4.6)}" width="9.2" height="9.2" fill="${DK}" stroke="${AM}" stroke-width="1.4"/><path d="M${f(x+1)} ${f(y-3.2)}l-2.8 3.7h2.2l-1.1 3l3.3 -4.1h-2.2z" fill="${AM}"/>`;
+            bd+=`<rect opacity="${b.dead?.45:1}" x="${f(x-4.6)}" y="${f(y-4.6)}" width="9.2" height="9.2" fill="${DK}" stroke="${AM}" stroke-width="1.4"/><path d="M${f(x+1)} ${f(y-3.2)}l-2.8 3.7h2.2l-1.1 3l3.3 -4.1h-2.2z" fill="${AM}"/>`;
             /* equipamento no meio da sala (transformador, UPS): cabo do quadro ate ele */
             sy.units.forEach(u=>{if(u.room===b.room)stub+=path([[t.x,t.y],[u.x,t.y],[u.x,u.y]]);});});});
         const tray=!d?'':hv?`<path d="${d}" stroke="${AM}" stroke-width="3.2" fill="none" stroke-linecap="square"/>`
           :`<path d="${d}" stroke="${AM}" stroke-width="6" fill="none" stroke-linecap="square" ${em?'stroke-dasharray="7 4"':''}/><path d="${d}" stroke="${DK}" stroke-width="4" fill="none" stroke-linecap="square"/><path d="${rung}" stroke="${AM}" stroke-width=".8" fill="none"/>`;
-        g+=`<g pointer-events="none"><path d="${stub}" stroke="${AM}" stroke-width="${hv?2.6:1.3}" fill="none" stroke-linejoin="miter" ${em?'stroke-dasharray="4 3"':''}/>${tray}${jn}${bd}</g>`;});
+        g+=`<g pointer-events="none"><path d="${stub}" stroke="${AM}" stroke-width="${hv?2.6:1.3}" fill="none" stroke-linejoin="miter" ${em?'stroke-dasharray="4 3"':''}/><path d="${thin}" stroke="${AM}" stroke-width=".7" fill="none"/><path d="${deadp}" stroke="${AM}" stroke-width=".7" fill="none" stroke-dasharray="3 3" opacity=".45"/>${tray}${jn}${lamps}${bd}</g>`;});
     }
     (sy.lines||[]).forEach(l=>{if(!ptVis(l.pts[0][0],l.pts[0][1]))return;g+=`<path d="${l.pts.map((p,i)=>(i?'L':'M')+f(X(p[0]))+' '+f(Y(p[1]))).join('')}" stroke="${power?AM:OR}" stroke-width="3.2" fill="none" stroke-linecap="square" stroke-linejoin="miter" pointer-events="none"/>`;});
     /* equipamentos */
@@ -199,14 +255,16 @@ function plan(deck,st,o){
       else s_+=`<path d="M${f(x)} ${f(y-7)}l3.8 4.4h-7.6zM${f(x)} ${f(y+7)}l3.8 -4.4h-7.6z" fill="${col}"/>`;
       const tw=r.to.length*5.2+10,tx=left?x-14-tw:x+14;
       s_+=`<rect x="${f(tx)}" y="${f(y-25)}" width="${f(tw)}" height="14" fill="${DK}" stroke="${col}" stroke-width="1"/><text x="${f(tx+5)}" y="${f(y-14.8)}" font-family="IBM Plex Mono" font-size="7.4" letter-spacing=".08em" fill="${col}">${esc(r.to)}</text>`;
-      g+=`<g pointer-events="none">${s_}</g>`;});
+      const vnode=!power&&sy.crawl&&sy.crawl.list.find(n=>n.t==='R'&&Math.abs(n.x-r.x)<.6&&Math.abs(n.y-r.y)<.6);
+      g+=vnode?`<g data-vn="${vnode.id}" pointer-events="all" style="cursor:pointer">${st.vsel===vnode.id||st.vA===vnode.id?`<circle cx="${f(x)}" cy="${f(y)}" r="15" fill="none" stroke="#fff6c8" stroke-width="1.8" stroke-dasharray="4 3"/>`:''}${s_}</g>`:`<g pointer-events="none">${s_}</g>`;});
     /* titulo e legenda da camada */
     let lx=padL;g+=`<text x="${lx}" y="16" font-family="Barlow Condensed" font-weight="700" font-size="13" letter-spacing=".24em" fill="${power?AM:CR}">${esc(sy.title)}</text>`;lx+=sy.title.length*9+16;
-    const leg=power?[[x=>`<path d="M${x} 12H${x+22}" stroke="${AM}" stroke-width="3"/>`,'HV FEEDER',60],[x=>`<path d="M${x} 10H${x+22}M${x} 14H${x+22}" stroke="${AM}" stroke-width="1"/>`,'LV CABLE TRAY',84],[x=>`<rect x="${x}" y="7" width="9" height="9" fill="${DK}" stroke="${AM}" stroke-width="1.4"/>`,'BOARD',40]]
-      :[[x=>`<path d="M${x} 12H${x+22}" stroke="${CR}" stroke-width="4" stroke-linecap="round"/>`,'SUPPLY',50],[x=>`<path d="M${x} 12H${x+22}" stroke="${OR}" stroke-width="4" stroke-linecap="round"/>`,'EXHAUST',58]];
-    leg.forEach(([fn,t,w])=>{g+=fn(lx)+`<text x="${lx+28}" y="15" font-family="IBM Plex Mono" font-size="8" letter-spacing=".1em" fill="${power?AM:CR}">${t}</text>`;lx+=w+34;});
+    const leg=power?[[x=>`<path d="M${x} 12H${x+22}" stroke="${AM}" stroke-width="3"/>`,'HV FEEDER',60],[x=>`<path d="M${x} 10H${x+22}M${x} 14H${x+22}" stroke="${AM}" stroke-width="1"/>`,'LV CABLE TRAY',84],[x=>`<rect x="${x}" y="7" width="9" height="9" fill="${DK}" stroke="${AM}" stroke-width="1.4"/>`,'BOARD',40],[x=>`<path d="M${x} 12H${x+22}" stroke="${AM}" stroke-width=".7" stroke-dasharray="3 3" opacity=".6"/>`,'ISOLATED',52]]
+      :[[x=>`<path d="M${x} 12H${x+22}" stroke="${CR}" stroke-width="7"/><path d="M${x+6} 8.5v7M${x+14} 8.5v7" stroke="${DK}" stroke-width="1.2"/>`,'CRAWL DUCT',68],[x=>`<path d="M${x} 12H${x+22}" stroke="${CR}" stroke-width="1.6"/>`,'BRANCH',46],[x=>`<path d="M${x} 12H${x+22}" stroke="${OR}" stroke-width="5"/>`,'EXHAUST',52],[x=>`<rect x="${x+4}" y="6" width="11" height="11" fill="${DK}" stroke="${CR}" stroke-width="1.4"/><path d="M${x+4} 17L${x+15} 6" stroke="${CR}"/>`,'HATCH',40],[x=>`<circle cx="${x+10}" cy="12" r="6" fill="${DK}" stroke="#e0483a" stroke-width="1.3"/><path d="M${x+10} 5v14" stroke="#e0483a" stroke-width="2.4"/>`,'DAMPER',46],[x=>`<circle cx="${x+10}" cy="12" r="6" fill="${DK}" stroke="#e0483a" stroke-width="1.4"/><path d="M${x+10} 12l4 -3M${x+10} 12l-4 -3M${x+10} 12v5" stroke="#e0483a" stroke-width="1.6"/>`,'FAN',26],[x=>`<path d="M${x+10} 6l6 6l-6 6l-6 -6z" fill="${DK}" stroke="${AM}" stroke-width="1.3"/>`,'SENSOR',44],[x=>`<path d="M${x} 12H${x+22}" stroke="${DK}" stroke-width="7"/><path d="M${x} 14l4 -4l4 4l4 -4l4 4l4 -4" stroke="${CR}" stroke-width="1.3" fill="none"/>`,'NOISY RUN',60]];
+    let ly=0;leg.forEach(([fn,t,w])=>{if(lx+w+30>PW-6){lx=padL;ly+=14;}g+=`<g transform="translate(0 ${ly})">`+fn(lx)+`<text x="${lx+28}" y="15" font-family="IBM Plex Mono" font-size="8" letter-spacing=".1em" fill="${power?AM:CR}">${t}</text></g>`;lx+=w+34;});
+    if(lx+80>PW-6){lx=padL;ly+=14;}g+=`<g transform="translate(0 ${ly})">`;
     g+=`<path d="M${lx} 11l4.4 6h-8.8z" fill="${power?AM:CR}"/><text x="${lx+9}" y="15" font-family="IBM Plex Mono" font-size="8" letter-spacing=".1em" fill="${power?AM:CR}">UP</text>`;lx+=34;
-    g+=`<path d="M${lx} 17l4.4 -6h-8.8z" fill="${power?AM:CR}"/><text x="${lx+9}" y="15" font-family="IBM Plex Mono" font-size="8" letter-spacing=".1em" fill="${power?AM:CR}">DOWN</text>`;
+    g+=`<path d="M${lx} 17l4.4 -6h-8.8z" fill="${power?AM:CR}"/><text x="${lx+9}" y="15" font-family="IBM Plex Mono" font-size="8" letter-spacing=".1em" fill="${power?AM:CR}">DOWN</text></g>`;
     return g;}
 
   /* camadas: ghost (so GM) e full */
@@ -421,7 +479,8 @@ function plan(deck,st,o){
     h+=`<line x1="${padL-2}" y1="${ky-18}" x2="${PW-padR+2}" y2="${ky-18}" stroke="${T.grid}"/><text x="${padL}" y="${ky+3}" font-family="Barlow Condensed" font-weight="700" font-size="10" letter-spacing=".22em" fill="${T.sub}">KEY</text>`;
     it.forEach((q,i)=>{h+=`<g transform="translate(${f1(cx)} ${ky})">${q[0]}<text x="${q[2]}" y="3" font-family="Barlow Condensed" font-weight="600" font-size="11" fill="${T.label}" letter-spacing=".05em">${q[1]}</text></g>`;cx+=widths[i]*sc;});
   }
-  h+=`<text x="${stackT?padL:PW-padR-26}" y="${H-6}" text-anchor="${stackT?'start':'end'}" font-family="IBM Plex Mono" font-size="7.5" fill="${T.sub}" letter-spacing=".1em">${esc(ttl)}</text>`;
+  const tfit=stackT&&ttl.length*5.3>PW-padL-3?` textLength="${PW-padL-3}" lengthAdjust="spacingAndGlyphs"`:''; /* folha estreita: aperta o titulo pra nao sair dela */
+  h+=`<text x="${stackT?padL:PW-padR-26}" y="${H-6}"${tfit} text-anchor="${stackT?'start':'end'}" font-family="IBM Plex Mono" font-size="7.5" fill="${T.sub}" letter-spacing=".1em">${esc(ttl)}</text>`;
   if(st.layer&&st.sys)h+='</g>';
   return {svg:`<svg xmlns="http://www.w3.org/2000/svg" width="${PW}" height="${H}" viewBox="0 0 ${PW} ${H}" style="display:block;background:${st.layer&&st.sys?'#0c0c0b':T.paper}">${h}</svg>`,w:PW,h:H,stackT,px,ox,oy,toDeck:(sx,sy)=>[(sx-ox)/px,(sy-oy)/px],props:propIds};
 }

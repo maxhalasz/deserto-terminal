@@ -13,7 +13,8 @@ const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase(
 function init(sessionRef){
   const ref=sessionRef.child('station'),gmRef=sessionRef.child('gm/mapnotes');
   const root=document.getElementById('tab-mapa');if(!root)return;
-  let ST={},deck='module',sel=null,pinMode=false,neigh=true,GMN={},lastP=null,mouse=null;
+  let ST={},deck='module',sel=null,pinMode=false,neigh=true,GMN={},lastP=null,mouse=null,ventMode=false,markMode=false,GMV={};
+  const gmVent=sessionRef.child('gm/vent');
   const hist=[]; // pilha de desfazer: {label, inv}
 
   root.innerHTML=`
@@ -23,12 +24,17 @@ function init(sessionRef){
       <b>Shift+clique</b> só seleciona, sem mudar nada. <b>P</b> coloca o pino "você está aqui" onde o mouse estiver. Salas apagadas no desenho ainda não foram reveladas; o que está sólido eles já veem. <b>Ctrl+Z</b> desfaz a última revelação.</div>
     <div id="mpDecks" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px"></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;position:relative">
-      <a class="btn" href="editor-salas.html" target="_blank" title="Abre o editor de salas (monta o interior de cada sala e salva sozinho)" style="text-decoration:none">EDITOR DE SALAS ↗</a><button class="btn" id="mpMode" title="Alterna entre revelar o mapa e customizar as salas com props">MODO: REVELAR</button><button class="btn" id="mpAll">REVELAR DECK INTEIRO</button><button class="btn" id="mpNone">OCULTAR DECK</button><button class="btn" id="mpVeilAll" title="Cobre o conteúdo de TODAS as salas reveladas, em todos os decks: os jogadores veem cada sala só com o nome centralizado. Clique de novo pra descobrir.">COBRIR O MAPA</button><button class="btn" id="mpPinClr">TIRAR PINO</button>
+      <a class="btn" href="editor-salas.html" target="_blank" title="Abre o editor de salas (monta o interior de cada sala e salva sozinho)" style="text-decoration:none">EDITOR DE SALAS ↗</a><button class="btn mode-btn" id="mpVent" title="Rede de dutos: o que os jogadores exploram. Abra/feche dampers, ligue ventiladores, sele escotilhas, dispare sensores.">DUTOS</button><button class="btn" id="mpMode" title="Alterna entre revelar o mapa e customizar as salas com props">MODO: REVELAR</button><button class="btn" id="mpAll">REVELAR DECK INTEIRO</button><button class="btn" id="mpNone">OCULTAR DECK</button><button class="btn" id="mpVeilAll" title="Cobre o conteúdo de TODAS as salas reveladas, em todos os decks: os jogadores veem cada sala só com o nome centralizado. Clique de novo pra descobrir.">COBRIR O MAPA</button><button class="btn" id="mpPinClr">TIRAR PINO</button>
       <input id="mpSearch" type="text" placeholder="buscar sala (nome ou código)…" autocomplete="off" style="flex:1;min-width:200px;background:var(--bg);border:1px solid var(--line);border-radius:4px;color:var(--ink);font-family:inherit;font-size:12px;padding:7px 10px">
       <label style="font-size:11px;color:var(--ink-dim);letter-spacing:.06em;display:flex;gap:6px;align-items:center"><input type="checkbox" id="mpNeigh" checked> corredor vizinho junto</label>
       <div id="mpResults" style="display:none;position:absolute;left:0;right:0;top:100%;z-index:20;background:var(--panel2);border:1px solid var(--live-dim);border-radius:4px;max-height:260px;overflow:auto"></div>
     </div>
     <div id="mpPlan" style="border:1px solid var(--line);background:#d9d6ca;line-height:0;overflow:auto"></div>
+    <div id="mpVentBar" style="display:none;margin-top:10px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><button class="btn mode-btn" id="mpMark">MARCADOR OCULTO</button><button class="btn" id="mpMarkClr">TIRAR MARCADOR</button><label style="font-size:11px;color:var(--ink-dim);letter-spacing:.06em;display:flex;gap:6px;align-items:center"><input type="checkbox" id="mpReact" checked> sensores reagem ao marcador (até 14 m)</label><button class="btn" id="mpVentRst" style="margin-left:auto">ZERAR DUTOS</button></div>
+      <div class="hint">Clique num <b>damper</b>, <b>ventilador</b> ou <b>escotilha</b> pra mudar o estado (vale na hora no terminal). Clique num <b>sensor</b> pra disparar um evento ΔP pros jogadores. O <b>marcador oculto</b> só aparece aqui: arme o botão e clique no duto; movendo, os sensores próximos disparam sozinhos.</div>
+      <div id="mpVentSt" style="font-size:11.5px;color:var(--ink-dim);line-height:1.7"></div>
+    </div>
     <div id="mpProps" style="display:none;margin-top:14px"></div>
     <div id="mpSel" style="margin-top:14px"></div>
   </div>
@@ -102,7 +108,9 @@ function init(sessionRef){
     if(PR&&PR.dragging())return;
     drawVeilBtn();
     const st={rooms:revRooms(),corr:revCorr(),ghost:true,showArea:true,pin:pin&&pin.deck===deck?pin:null,sel,showCams:true,camsOn:camsOn(),props:PR?PR.list(deck):null,veilAll:veilAllOn()};
-    const p=R.plan(d,st,{W:PR&&PR.active()?PR.width():800,maxH:PR&&PR.active()?99999:560,id:'gm'});lastP=p;$('mpPlan').innerHTML=p.svg;
+    if(ventMode&&window.StationVent&&window.StationSystems){st.layer='vent';st.sys=window.StationSystems.forDeck(S,deck,'vent');st.vstate=ventState();st.vsel=null;st.pin=pin&&pin.deck===deck?pin:null;st.props=null;st.marker=GMV.marker||null;
+      st.pulses=pulses().filter(q=>window.StationVent.NODES[q.id].deck===deck).map(q=>({x:window.StationVent.NODES[q.id].x,y:window.StationVent.NODES[q.id].y,id:q.id,fresh:Date.now()-q.at<12000}));}
+    const p=R.plan(d,st,{W:PR&&PR.active()?PR.width():800,maxH:PR&&PR.active()?99999:560,id:'gm',key:!ventMode});lastP=p;$('mpPlan').innerHTML=p.svg;
     $('mpPlan').querySelectorAll('[data-room],[data-corr]').forEach(e=>{e.style.cursor=pinMode?'crosshair':(PR&&PR.active()?(PR.armed()?'copy':'default'):'pointer');});
   }
   function drawSel(){
@@ -129,12 +137,33 @@ function init(sessionRef){
     $('mpDescRst').addEventListener('click',()=>{ref.child('map/desc/'+sel).remove();$('mpDesc').value=S.roomIndex[sel].pub||'';});
     let tm;$('mpGmNote').addEventListener('input',e=>{clearTimeout(tm);const v=e.target.value,id=sel;tm=setTimeout(()=>gmRef.child(id).set(v||null),500);});
   }
+  const ventState=()=>(ST.vent&&ST.vent.state)||{};
+  const pulses=()=>{const P_=(ST.vent&&ST.vent.pulse)||{};return Object.keys(P_).map(k=>P_[k]).filter(q=>q&&window.StationVent&&window.StationVent.NODES[q.id]&&Date.now()-q.at<90000).sort((a,b)=>b.at-a.at);};
+  let pulseN=0;
+  function emit(id){const key='p'+Date.now().toString(36)+(pulseN++);const upd={};const P_=(ST.vent&&ST.vent.pulse)||{};
+    Object.keys(P_).forEach(k=>{if(!P_[k]||Date.now()-P_[k].at>120000)upd['vent/pulse/'+k]=null;});upd['vent/pulse/'+key]={id,at:Date.now()};ref.update(upd);}
+  function ventNodeClick(id){const V=window.StationVent,n=V.NODES[id];if(!n)return;const s=V.stateOf(n,ventState());
+    if(n.t==='D')ref.child('vent/state/'+id).set(s==='closed'?'open':'closed');
+    else if(n.t==='F')ref.child('vent/state/'+id).set(s==='run'?'stop':'run');
+    else if(n.t==='H')ref.child('vent/state/'+id).set(s==='sealed'?null:'sealed');
+    else if(n.t==='S')emit(id);}
+  function placeMarker(x,y){const V=window.StationVent,vd=V.deck(deck);if(!vd)return;let best=null;
+    vd.trunks.forEach(([,pl])=>{for(let i=0;i<pl.length-1;i++){const a=pl[i],b=pl[i+1],L2=(b[0]-a[0])**2+(b[1]-a[1])**2,t=Math.max(0,Math.min(1,((x-a[0])*(b[0]-a[0])+(y-a[1])*(b[1]-a[1]))/L2)),q=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],dd=Math.hypot(q[0]-x,q[1]-y);if(!best||dd<best.d)best={d:dd,q};}});
+    if(!best||best.d>6)return;const m={deck,x:Math.round(best.q[0]*10)/10,y:Math.round(best.q[1]*10)/10};gmVent.child('marker').set(m);
+    if($('mpReact').checked)vd.list.filter(n=>n.t==='S'&&Math.hypot(n.x-m.x,n.y-m.y)<=14).forEach(n=>emit(n.id));}
+  function drawVent(){const b=$('mpVent');if(!b)return;b.classList.toggle('is-on',ventMode);$('mpVentBar').style.display=ventMode?'':'none';
+    $('mpMark').classList.toggle('is-on',markMode);$('mpMark').textContent=markMode?'CLIQUE NO DUTO…':'MARCADOR OCULTO';
+    if(!ventMode||!window.StationVent)return;const V=window.StationVent,st_=ventState();
+    const mod=Object.keys(st_).filter(id=>V.NODES[id]&&st_[id]!==V.NODES[id].def).map(id=>{const n=V.NODES[id];return (n.t==='D'?'damper ':n.t==='F'?'ventilador ':'escotilha ')+id+': '+({open:'aberto',closed:'fechado',run:'ligado',stop:'parado',sealed:'selada'}[st_[id]]||st_[id]);});
+    const m=GMV.marker,ev=pulses().slice(0,4).map(q=>q.id+' '+hhmm(q.at));
+    $('mpVentSt').innerHTML=(mod.length?'<b>Mudados:</b> '+esc(mod.join(' · ')):'Tudo no estado padrão.')+(m?'<br><b>Marcador:</b> '+esc((S.DECKS[m.deck]||{}).name||m.deck)+' ('+m.x+', '+m.y+')':'')+(ev.length?'<br><b>Sensores:</b> '+esc(ev.join(' · ')):'');}
+
   function drawNotes(){
     const N=ST.notes||{},ks=Object.keys(N).sort((a,b)=>(N[a].at||0)-(N[b].at||0)),b=$('mpNotes');
     b.innerHTML=ks.length?ks.map(k=>{const n=N[k],rt=n.r&&S.roomIndex[n.r]?` <span style="color:var(--warn);font-size:10px">[${esc(S.roomIndex[n.r].n)}]</span>`:'';
       return `<div class="doc"><span class="dl" style="min-width:74px">${hhmm(n.at||0)} ${esc(n.by||'')}</span><span class="dt" style="color:var(--ink)">${esc(n.t)}${rt}</span><button class="del" data-k="${k}">apagar</button></div>`;}).join(''):`<div style="color:var(--ink-dim);opacity:.6;font-size:12px">Os jogadores ainda não escreveram nada.</div>`;
   }
-  function drawAll(){drawDecks();drawPlan();drawSel();drawNotes();drawUndo();
+  function drawAll(){drawDecks();drawPlan();drawSel();drawNotes();drawUndo();drawVent();
     $('mpPin').classList.toggle('on',pinMode);$('mpPinTxt').textContent=pinMode?'CLIQUE NO MAPA…':'POSICIONAR PINO';}
 
   /* ---- busca de salas ---- */
@@ -151,6 +180,9 @@ function init(sessionRef){
   $('mpPlan').addEventListener('click',e=>{
     if(PR&&PR.active())return;
     const svg=$('mpPlan').querySelector('svg');if(!svg||!lastP)return;
+    if(ventMode&&!pinMode){
+      if(markMode){const b_=svg.getBoundingClientRect(),k=lastP.w/b_.width,[x,y]=lastP.toDeck((e.clientX-b_.left)*k,(e.clientY-b_.top)*k);markMode=false;placeMarker(x,y);drawAll();return;}
+      const vn=e.target.closest('[data-vn]');if(vn)ventNodeClick(vn.dataset.vn);return;}
     if(pinMode){const b=svg.getBoundingClientRect(),k=lastP.w/b.width;const [x,y]=lastP.toDeck((e.clientX-b.left)*k,(e.clientY-b.top)*k);
       ref.child('map/pin').set({deck,x:Math.round(x*10)/10,y:Math.round(y*10)/10,at:Date.now()});pinMode=false;drawAll();return;}
     const room=e.target.closest('[data-room]'),corr=e.target.closest('[data-corr]');
@@ -159,6 +191,10 @@ function init(sessionRef){
     else {sel=null;drawAll();}
     if(room)drawSel();});
   $('mpPin').addEventListener('click',()=>{pinMode=!pinMode;drawAll();});
+  $('mpVent').addEventListener('click',()=>{if(!ventMode&&PR&&PR.active())$('mpMode').click();ventMode=!ventMode;markMode=false;$('mpSel').style.display=ventMode?'none':'';drawAll();});
+  $('mpMark').addEventListener('click',()=>{markMode=!markMode;drawVent();});
+  $('mpMarkClr').addEventListener('click',()=>{markMode=false;gmVent.child('marker').remove();});
+  $('mpVentRst').addEventListener('click',()=>{if(!confirm('Voltar dampers, ventiladores e escotilhas ao padrão, apagar eventos e o marcador?'))return;ref.child('vent').remove();gmVent.remove();});
   function pinAt(cx,cy){const svg=$('mpPlan').querySelector('svg');if(!svg||!lastP)return false;const b=svg.getBoundingClientRect();if(cx<b.left||cx>b.right||cy<b.top||cy>b.bottom)return false;
     const k=lastP.w/b.width,[x,y]=lastP.toDeck((cx-b.left)*k,(cy-b.top)*k);ref.child('map/pin').set({deck,x:Math.round(x*10)/10,y:Math.round(y*10)/10,at:Date.now()});return true;}
   $('mpPlan').addEventListener('mousemove',e=>{mouse={x:e.clientX,y:e.clientY};});$('mpPlan').addEventListener('mouseleave',()=>{mouse=null;});
@@ -178,7 +214,7 @@ function init(sessionRef){
   $('mpNotesClr').addEventListener('click',()=>{if(confirm('Apagar todas as notas dos jogadores?'))ref.child('notes').remove();});
 
   if(window.GuardiaoProps){PR=window.GuardiaoProps.create({sessionRef,S,R,$,getDeck:()=>deck,getST:()=>ST,getLastP:()=>lastP,redraw:drawPlan,pushHist});PR.bind();
-    $('mpMode').addEventListener('click',()=>{const on=!PR.active();PR.setActive(on);$('mpPlan').style.maxHeight=on?'640px':'';$('mpMode').textContent=on?'MODO: PROPS':'MODO: REVELAR';$('mpMode').classList.toggle('is-on',on);$('mpSel').style.display=on?'none':'';drawPlan();});}
+    $('mpMode').addEventListener('click',()=>{const on=!PR.active();if(on&&ventMode){ventMode=false;markMode=false;drawVent();}PR.setActive(on);$('mpPlan').style.maxHeight=on?'640px':'';$('mpMode').textContent=on?'MODO: PROPS':'MODO: REVELAR';$('mpMode').classList.toggle('is-on',on);$('mpSel').style.display=on?'none':'';drawPlan();});}
   else $('mpMode').style.display='none';
   if(window.StationLayout&&window.StationProps)window.StationLayout.migrate(sessionRef,S.REV).then(()=>window.StationLayout.seedDefaults(sessionRef,S,window.StationProps.items)).catch(()=>{});
   /* nao reescreve o painel da sala enquanto o Guardiao digita nele */
@@ -186,6 +222,7 @@ function init(sessionRef){
   $('mpTkOff').addEventListener('click',()=>{if(ST.ticker==='off')ref.child('ticker').remove();else ref.child('ticker').set('off');});
   $('mpTkDef').addEventListener('click',()=>{ref.child('ticker').remove();$('mpTk').blur();});
   ref.on('value',snap=>{ST=snap.val()||{};drawTicker();const ae=document.activeElement;if(ae&&$('mpSel')&&$('mpSel').contains(ae)){drawDecks();drawPlan();drawNotes();return;}drawAll();});
+  gmVent.on('value',snap=>{GMV=snap.val()||{};if(ventMode){drawPlan();drawVent();}});
   gmRef.on('value',snap=>{GMN=snap.val()||{};if(!sel)return;const ta=$('mpGmNote');if(ta&&document.activeElement!==ta)ta.value=GMN[sel]||'';});
   drawAll();
 }

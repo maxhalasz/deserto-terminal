@@ -1,26 +1,38 @@
 # Estação: camadas VENT e POWER
 
-Status: PROTOTIPO na branch `estacao-rodada-9` (2026-11-24), ainda não publicado. As abas POWER e VENT do terminal agora alternam a camada (STRUCTURE volta ao mapa); `?layer=vent` ou `?layer=power` abre direto.
+As abas POWER e VENT do terminal alternam a camada (STRUCTURE volta à planta); `?layer=vent` ou `?layer=power` abre direto. Clicar numa camada escurece tudo, inclusive os nomes. A rede só aparece onde a sala ou o corredor já foi revelado.
 
-## Como fica
+## VENT: o que os jogadores fazem
 
-Clicar em VENT ou POWER escurece **tudo**, inclusive os nomes das salas (quase somem, só o contorno fraco fica pra orientar). A rede aparece por cima como caminhos simples:
+- **Duto grosso** é onde uma pessoa passa rastejando. Ramal fino é só ar.
+- **Clicar** numa escotilha, damper, ventilador, sensor, ponta tampada, prumada ou trecho de duto abre a ficha no cartão da mesa (em tela cheia, na faixa embaixo do mapa).
+- **Duas saídas** (escotilha ou prumada) traçam a rota: metros, escadas, minutos, trechos barulhentos. Sem passagem, a ficha diz o que está no caminho.
+- **Prumadas** têm botão UP / DOWN pro deck vizinho.
+- **Etiquetas de manutenção** em inglês, só linguagem de registro de plataforma.
+- **Sensores de pressão** avisam na faixa da sala (`ΔP EVENT · id · hora`) e guardam as últimas leituras.
 
-- **VENT.** Dutos pelo forro: uma árvore ortogonal que cresce da origem até a saída mais próxima e ramifica; atravessa salas e NÃO segue os corredores. Curvas suaves, espessura que afina conforme atende menos saídas, pontinhos de ar correndo no sentido do fluxo. Insuflamento em creme, exaustão em laranja.
-- **Saídas.** Duas formas: barra na parede (ao lado da porta) e anel no teto sobre o mobiliário. Nunca no centro da sala: a posição vem do tipo da sala (sobre a cama na suíte, sobre a mesa no escritório, sobre o fogão na cozinha, em linha sobre os geradores, etc.). Exaustão tem o anel com cruz.
-- **Só quem precisa.** Sem ramal: escadas, elevadores, antecâmara, depósitos, câmaras frias, cabines lacradas, salas desativadas, convés, moonpool. Insuflamento vai pras salas ocupadas; exaustão pras molhadas e perigosas (banheiro, cozinha, lavanderia, laboratório, bateria, tinta, oficina, geradores, compressores, módulos de processo, wellbay).
-- **POWER.** Outro desenho, em âmbar: traço angular de esquema elétrico. Alimentador de alta grosso (geradores, quadro principal, transformador), distribuição de baixa em bandeja de cabos (duas linhas com degraus) junto à parede do corredor, caixas de junção nos cantos e quadros com raio ao lado da porta. Só salas que consomem.
-- **Prumadas.** Anel com ▲, ▼ ou os dois e uma etiqueta com o destino. Ficam no mesmo x,y em todos os decks que atravessam: ar-condicionado do bloco (module → Deck E), exaustão de processo (cellar → module → gas vent do weather) e energia no núcleo do bloco.
-- **Segredo.** A rede só aparece onde o corredor ou a sala já foi revelado (no painel do Guardião aparece tudo).
+Regras da rota: damper fechado e ventilador ligado barram a passagem; escotilha selada não abre de lado nenhum; rastejo a 8 m/min; escada 1 min por nível; escotilha com dobradiça 30 s, aparafusada 2 min (precisa de ferramenta). Os tempos são referência pra mesa, a ferramenta não rola nada.
 
-## Como é gerado
+Estados padrão que travam caminho: damper do firewall (D-M1) fechado, ventiladores F-M1, F-M2, F-K1, F-K2 e F-A1 ligados, H-B2 selada, D-B1 e D-K2 fechados.
 
-`station-systems.js` monta a rede a partir da planta: o eixo dos corredores é o caminho, o menor caminho entre a origem e cada sala vira o tronco e cada porta vira um ramal; `FURN` guarda onde ficam as saídas por tipo de sala. O desenho está em `station-render.js` (`sysLayer`).
+## VENT: o que o Guardião faz
 
-## Para decidir
+Aba MAPA → botão **DUTOS** (exclusivo com o modo PROPS).
 
-1. Escurecimento e nomes: do jeito que está ou mais claro?
-2. Sala sem ramal aparece de algum jeito (um pontinho "sem ventilação") ou fica em branco?
-3. O Guardião edita (mover saída, apagar ramal, cortar um trecho) ou o gerador basta?
-4. Clicar numa prumada leva ao deck de destino?
-5. Falha narrativa: duto cortado, quadro sem energia, trecho que não funciona mais? Fica pra uma segunda etapa.
+- Clique em damper, ventilador ou escotilha muda o estado na hora, pros jogadores também.
+- Clique num sensor dispara um evento.
+- **MARCADOR OCULTO**: posição que só o painel mostra, presa ao duto mais próximo. Com "sensores reagem" marcado, os sensores a até 14 m disparam quando ele é posto ou movido.
+- **ZERAR DUTOS** volta tudo ao padrão.
+
+## POWER
+
+Alimentador de alta grosso, bandeja de cabos nos corredores, quadro ao lado de cada porta e um cabo fino do quadro até o ponto dentro da sala. Cabines têm um cabo por porta. Circuito de sala lacrada ou desativada aparece tracejado (ISOLATED). Sem cabo fino: a sala dos geradores (é a fonte) e o heliponto desativado.
+
+## Arquivos
+
+- `station-vent.js`: rede de dutos desenhada à mão, estados, rota, textos da ficha.
+- `station-systems.js`: ramais finos de VENT e a rede de POWER, gerados da planta.
+- `station-render.js` (`sysLayer`): desenho das duas camadas.
+- `station-app.js` / `guardiao-map.js`: interação.
+- Banco: `station/vent/state/<id>`, `station/vent/pulse/<chave>`, `gm/vent/marker`.
+- Conferir ao mexer: `node tools/_verify/validate_vent.js` (dutos ortogonais, dentro da planta, nada sobre o moonpool, nenhuma escotilha ilhada).

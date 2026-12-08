@@ -5,7 +5,7 @@ const seed={online:true,map:{rev:'A1',pin:{deck:'module',x:35,y:26.8},rooms:{md0
 const h=`<!doctype html><html><head><meta charset="utf-8">${css}</head><body><div class="top"><h1>PAINEL DO <span>GUARDIÃO</span></h1></div>
 <div class="tabs"><button class="tab">ESTAÇÃO</button><button class="tab active">MAPA</button><button class="tab">SUBMARINO</button></div>
 <div id="tab-mapa" class="tabpanel active"></div>
-<script src="station-data.js"></script><script src="station-eq.js"></script><script src="station-eq-rooms.js"></script><script src="station-render.js"></script><script src="station-gm-data.js"></script><script src="station-props.js"></script><script src="station-props-more.js"></script><script src="station-layout.js"></script><script src="guardiao-props.js"></script><script src="guardiao-map.js"></script>
+<script src="station-data.js"></script><script src="station-eq.js"></script><script src="station-eq-rooms.js"></script><script src="station-vent.js"></script><script src="station-systems.js"></script><script src="station-render.js"></script><script src="station-gm-data.js"></script><script src="station-props.js"></script><script src="station-props-more.js"></script><script src="station-layout.js"></script><script src="guardiao-props.js"></script><script src="guardiao-map.js"></script>
 <script>
 let data={sessions:{x:{station:${JSON.stringify(seed)},gm:{layout:{md2:{noeq:true,items:{a:{k:"mesa",x:2,y:2,rot:0,sc:1,sx:1,sy:1,z:0},b:{k:"cadeira",x:3,y:2,rot:0,sc:1,sx:1,sy:1,z:0,sec:1}}}}}}}};const L=[];
 const get=p=>p.split('/').filter(Boolean).reduce((o,k)=>o==null?o:o[k],data);
@@ -35,6 +35,24 @@ if(q.get('run')){setTimeout(async()=>{const out=[];const ok=(n,c)=>out.push((c?'
   document.getElementById('mpUndo').click();await sl(300);
   ok('desfazer tira a sala revelada pelo destaque',!data.sessions.x.station.map.rooms.md2);
   ok('desfazer tambem despublica o layout',!Object.keys(data.sessions.x.station.map.props||{}).some(k=>k.indexOf('L~md2~')===0)&&!(data.sessions.x.station.map.noeq||{}).md2);
+  document.getElementById('mpVent').click();await sl(400);
+  ok('dutos: o painel desenha a rede',!!document.querySelector('#mpPlan [data-vn^="D-"]'));
+  {const tap=el=>el&&el.dispatchEvent(new MouseEvent('click',{bubbles:true}));const st=()=>data.sessions.x.station.vent||{};
+   tap(document.querySelector('#mpPlan [data-vn="D-M2"]'));await sl(300);ok('dutos: clicar no damper fecha',st().state&&st().state['D-M2']==='closed');
+   tap(document.querySelector('#mpPlan [data-vn="F-M1"]'));await sl(300);ok('dutos: clicar no ventilador para',st().state&&st().state['F-M1']==='stop');
+   tap(document.querySelector('#mpPlan [data-vn="H-M4"]'));await sl(300);ok('dutos: clicar na escotilha sela',st().state&&st().state['H-M4']==='sealed');
+   tap(document.querySelector('#mpPlan [data-vn="DP-M2"]'));await sl(300);ok('dutos: clicar no sensor dispara evento',Object.values(st().pulse||{}).some(q=>q.id==='DP-M2'));
+   document.getElementById('mpMark').click();await sl(150);const el=document.querySelector('#mpPlan [data-vn="DP-M1"]').getBoundingClientRect();
+   document.querySelector('#mpPlan svg').dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:el.left+el.width/2,clientY:el.top+el.height/2}));await sl(400);
+   ok('dutos: marcador oculto fica so no gm',!!(data.sessions.x.gm.vent&&data.sessions.x.gm.vent.marker)&&!JSON.stringify(data.sessions.x.station).includes('marker'));
+   ok('dutos: sensor perto reage ao marcador',Object.values(st().pulse||{}).some(q=>q.id==='DP-M1'));}
+  {const V=()=>document.getElementById('mpVent'),M=()=>document.getElementById('mpMode');
+   ok('dutos: botao aceso quando ligado',V().classList.contains('is-on'));
+   ok('dutos: sem legenda de planta no modo dutos',!/Escape route/.test(document.getElementById('mpPlan').textContent));
+   M().click();await sl(250);ok('dutos: ligar PROPS desliga DUTOS',!V().classList.contains('is-on')&&!document.querySelector('#mpPlan [data-vn]'));
+   V().click();await sl(250);ok('dutos: ligar DUTOS desliga PROPS',/REVELAR/.test(M().textContent)&&!!document.querySelector('#mpPlan [data-vn]'));}
+  document.getElementById('mpVent').click();await sl(300);
+  ok('dutos: desligado volta a legenda',/Escape route/.test(document.getElementById('mpPlan').textContent));
   const sr=document.getElementById('mpSearch');sr.value='lounge';sr.dispatchEvent(new Event('input',{bubbles:true}));
   ok('busca acha a sala',/Lounge/.test(document.getElementById('mpResults').innerText));
   document.querySelector('#mpResults [data-id]').click();await sl(200);

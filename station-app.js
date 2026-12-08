@@ -24,6 +24,44 @@ const unlockedMap=()=>STATE.unlocked||{};
 function isUnlocked(level){const u=unlockedMap();return !!(u[level]||Object.keys(S.LEGACY).some(k=>S.LEGACY[k]===level&&u[k]));}
 /* camada de sistemas (VENT/POWER): prototipo; as abas POWER e VENT alternam, ou abre direto com ?layer=vent|power */
 let LAYER=(function(){try{const v=new URLSearchParams(location.search).get('layer');return v==='vent'||v==='power'?v:null;}catch(e){return null;}})();
+/* ---------- dutos: selecao, rota entre duas saidas e eventos dos sensores ---------- */
+let ventSel=null,ventA=null,ventB=null,pulseSeen=null,evTimer=null;
+const ventState=()=>(STATE.vent&&STATE.vent.state)||{};
+function ventRouteNow(){return window.StationVent&&ventA&&ventB?window.StationVent.route(ventA,ventB,ventState()):null;}
+function pulseList(){const V=window.StationVent,P_=(STATE.vent&&STATE.vent.pulse)||{},now=Date.now();if(!V)return [];
+  return Object.keys(P_).map(k=>Object.assign({key:k},P_[k])).filter(p=>p&&V.NODES[p.id]&&now-p.at<90000).sort((a,b)=>b.at-a.at);}
+function pulsesFor(deckId){const V=window.StationVent;return pulseList().filter(p=>V.NODES[p.id].deck===deckId).map(p=>({x:V.NODES[p.id].x,y:V.NODES[p.id].y,id:p.id,fresh:Date.now()-p.at<12000}));}
+const hhmmss=t=>new Date(t).toTimeString().slice(0,8);
+/* sensor novo: aviso na faixa da sala, em qualquer aba */
+function pulseAlarm(){const L=pulseList();if(pulseSeen===null){pulseSeen=new Set(L.map(p=>p.key));return;}
+  const nw=L.filter(p=>!pulseSeen.has(p.key));L.forEach(p=>pulseSeen.add(p.key));if(!nw.length)return;
+  const el=$('recStat');if(!el)return;el.style.display='';el.className='stat vev';el.textContent='ΔP EVENT · '+nw[0].id+' · '+hhmmss(nw[0].at);
+  clearTimeout(evTimer);evTimer=setTimeout(()=>{el.style.display='none';},9000);}
+function ventWhere(n){const d=S.DECKS[n.deck];if(!d)return '';const inR=(r,x,y)=>x>=r[0]&&x<=r[0]+r[2]&&y>=r[1]&&y<=r[1]+r[3];
+  const r=d.rooms.find(q=>inR(q.r,n.x,n.y));if(r)return revRooms()[r.id]?'Over: '+r.n:'Over: unmapped room';
+  const c=d.corr.find(q=>inR(q.r,n.x,n.y));return c?'Over a corridor':'';}
+function ventCardHTML(){
+  const V=window.StationVent;if(!V||!ventSel)return null;
+  let info=null;if(V.NODES[ventSel])info=V.describe(ventSel,ventState());else if(ventSel.indexOf(':')>0){const [dk,ti]=ventSel.split(':');info=V.section(dk,+ti);if(info)info.deck=dk;}
+  if(!info)return null;
+  const n=V.NODES[ventSel];let body=(n?[ventWhere(n)]:[]).concat(info.lines).filter(Boolean).map(l=>`<div class="vkv">${esc(l)}</div>`).join('');
+  if(info.tag)body+=`<div class="vtag">MAINTENANCE TAG — ${esc(info.tag)}</div>`;
+  if(n&&n.t==='S'){const L=pulseList().filter(p=>p.id===n.id);body+=`<div class="vtag">${L.length?'LAST EVENT '+L.slice(0,3).map(p=>hhmmss(p.at)).join(' · '):'No events logged.'}</div>`;}
+  const chips=[];
+  const r=ventRouteNow();
+  if(r){body+=`<div class="vtag">${r.ok?`ROUTE ${esc(r.from)} → ${esc(r.to)}<br>${r.len} m crawling${r.ladders?' · '+r.ladders+(r.ladders>1?' ladders':' ladder'):''} · about ${r.minutes} min${r.loud?' · noisy runs: '+r.loud:''}`
+      :`NO WAY THROUGH ${esc(r.from)} → ${esc(r.to)}<br>${r.blockers.length?r.blockers.map(b=>esc(b.t==='D'?'damper '+b.id+' closed':b.t==='F'?'fan '+b.id+' running':'hatch '+b.id+' sealed')).join(' · '):'no duct connects them'}`}</div>`;chips.push(['clear','CLEAR ROUTE']);}
+  else if(ventA&&n&&(n.t==='H'||n.t==='R'))body+=`<div class="vtag">ROUTE FROM ${esc(ventA)} — pick a second hatch or riser.</div>`;
+  if(info.up)chips.push(['go:'+info.up.deck+':'+info.up.id,'UP · '+info.up.name.toUpperCase()]);
+  if(info.down)chips.push(['go:'+info.down.deck+':'+info.down.id,'DOWN · '+info.down.name.toUpperCase()]);
+  if(chips.length)body+='<div class="vchips">'+chips.map(([a,t])=>`<span class="vchip" data-vc="${esc(a)}">${esc(t)}</span>`).join('')+'</div>';
+  return {title:info.title,body,deck:info.deck};
+}
+function ventClick(id){const V=window.StationVent,n=V&&V.NODES[id];
+  if(n&&(n.t==='H'||n.t==='R')){if(ventA&&ventA!==id&&!ventB)ventB=id;else{ventA=id;ventB=null;}}
+  ventSel=id;selRoom=null;}
+function ventGo(deckId,id){if(!isUnlocked(levelOfDeck(deckId))||(forcedLevel()&&forcedLevel()!==levelOfDeck(deckId)))return;curDeck=deckId;ventSel=id;selRoom=null;forceFit=true;renderAll();}
+
 const forcedLevel=()=>{const f=STATE.force?S.levelId(STATE.force):null;return f&&S.LEVELS.some(l=>l.id===f)?f:null;};
 const mapState=()=>STATE.map||{};
 const revRooms=()=>mapState().rooms||{};
@@ -133,7 +171,11 @@ function measure(){const w=$('planwrap');if(w&&w.clientWidth>50&&w.clientHeight>
 function viewFor(r,m){m=m||5;let w=Math.max(r[2]+2*m,28),h=r[3]+2*m;if(w/h<PW/PH)w=h*PW/PH;else h=w*PH/PW;const cx=r[0]+r[2]/2,cy=r[1]+r[3]/2;return {x:plan.ox+(cx-w/2)*plan.px,y:plan.oy+(cy-h/2)*plan.px,w:w*plan.px,h:h*plan.px};}
 function fitView(d,p){
   const rb=revealedBox(d),b=rb.box.slice();
-  if(p.stackT)b[3]+=18/p.px; /* planta estreita: o titulo do desenho desce pra linha propria e tem que caber no quadro */
+  /* borda do deck revelada: o quadro leva junto o que fica fora da planta (cotas, escala e titulo embaixo; legenda da camada em cima) */
+  let top=b[1],bot=b[1]+b[3];
+  if(bot>=d.bbox[1]+d.bbox[3]-1)bot=Math.max(bot,(p.h-p.oy)/p.px);
+  if(LAYER&&top<=d.bbox[1]+1)top=Math.min(top,-p.oy/p.px);
+  b[1]=top;b[3]=bot-top;
   let w=Math.max(b[2],62),h=Math.max(b[3],w*PH/PW*.55);
   const cxm=b[0]+b[2]/2,cym=b[1]+b[3]/2;
   if(w/h<PW/PH)w=h*PW/PH;else h=w*PH/PW;
@@ -153,16 +195,21 @@ function zoomAt(f,sx,sy){
   if(!view)return;const nw=Math.max(PW/16,Math.min(view.w/f,plan?plan.w*2:99999)),k=nw/view.w,nh=view.h*k;
   const fx=sx/PW,fy=sy/PH;view={x:view.x+(view.w-nw)*fx,y:view.y+(view.h-nh)*fy,w:nw,h:nh};applyView();}
 function renderPlan(deckId){
+  document.body.classList.toggle('lyvent',LAYER==='vent'); /* em tela cheia a faixa de descricao fica mais alta */
   const wrap=$('planwrap'),d=S.DECKS[deckId];measure();
   wrap.style.background=LAYER?'#0c0c0b':'';
+  $('planKey').style.display=LAYER?'none':''; /* VENT e POWER tem legenda propria no desenho */
   if(!d){plan=null;view=null;wrap.innerHTML=`<div style="height:100%;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:12px;letter-spacing:.3em;color:#6b6d68;line-height:1.7;text-align:center">NO LEVEL SELECTED<br><span style="font-size:10px;letter-spacing:.12em;opacity:.7">select an unlocked level</span></div>`;lastPlanDeck='';return;}
   const pin=mapState().pin;
   const PRP=mapState().props||{},prSig=Object.keys(PRP).sort().map(k=>k+':'+PRP[k].x+','+PRP[k].y+','+PRP[k].rot+','+PRP[k].sc+','+PRP[k].sx+','+PRP[k].sy+','+(PRP[k].lbl||'')).join(';')+'|'+Object.keys(mapState().noeq||{}).sort().join()+'|v'+(mapState().veilAll?1:0)+'|'+theme+'|'+PW+'x'+PH;
-  const sig=[LAYER||'',deckId,Object.keys(revRooms()).sort().join(),Object.keys(revCorr()).sort().join(),pin&&pin.deck===deckId?pin.x+','+pin.y:'',selRoom,showCams,Object.keys(camsOn()).join(),focusToken,prSig].join('|');
+  const vsig=LAYER==='vent'?[JSON.stringify(ventState()),ventSel,ventA,ventB,pulsesFor(deckId).map(p=>p.id+(p.fresh?'*':'')).join()].join('|'):'';
+  const sig=[LAYER||'',vsig,deckId,Object.keys(revRooms()).sort().join(),Object.keys(revCorr()).sort().join(),pin&&pin.deck===deckId?pin.x+','+pin.y:'',selRoom,showCams,Object.keys(camsOn()).join(),focusToken,prSig].join('|');
   if(sig===lastSig.plan&&wrap.querySelector('svg.cur')&&!forceFit)return;
   lastSig.plan=sig;
-  const st={layer:LAYER,sys:LAYER&&window.StationSystems?window.StationSystems.forDeck(S,deckId,LAYER):null,rooms:revRooms(),corr:revCorr(),pin:pin&&pin.deck===deckId?pin:null,sel:selRoom,showCams,camsOn:camsOn(),props:Object.keys(PRP).map(k=>Object.assign({id:k},PRP[k])),noeq:mapState().noeq||{},veilAll:!!mapState().veilAll};
+  const st={reduced:REDUCED,vstate:ventState(),vsel:ventSel,vA:ventA,vroute:ventRouteNow(),pulses:LAYER==='vent'?pulsesFor(deckId):null,layer:LAYER,sys:LAYER&&window.StationSystems?window.StationSystems.forDeck(S,deckId,LAYER):null,rooms:revRooms(),corr:revCorr(),pin:pin&&pin.deck===deckId?pin:null,sel:selRoom,showCams,camsOn:camsOn(),props:Object.keys(PRP).map(k=>Object.assign({id:k},PRP[k])),noeq:mapState().noeq||{},veilAll:!!mapState().veilAll};
+  const oy0=plan?plan.oy:null;
   plan=R.plan(d,st,{W:Math.round(d.bbox[2]*7+84),maxH:99999,id:'pl',key:false});
+  if(view&&oy0!==null&&lastPlanDeck===deckId)view.y+=plan.oy-oy0; /* trocar de camada desloca a planta dentro do SVG: o zoom do jogador fica no mesmo lugar */
   // o que acabou de ser revelado neste deck
   const cur={rooms:new Set(Object.keys(revRooms()).filter(k=>S.roomIndex[k]&&S.roomIndex[k].deck===deckId)),corr:new Set(Object.keys(revCorr()).filter(k=>S.corrIndex[k]&&S.corrIndex[k].deck===deckId))};
   const sameDeck=lastPlanDeck===deckId&&prevRev;
@@ -173,7 +220,7 @@ function renderPlan(deckId){
   const svg=wrap.querySelector('svg');svg.removeAttribute('width');svg.removeAttribute('height');svg.removeAttribute('style');svg.setAttribute('preserveAspectRatio','xMidYMid meet');svg.classList.add('cur');
   const key=deckId+'|'+cur.rooms.size+'|'+cur.corr.size;
   if(key!==viewKey||forceFit){const tg=fitView(d,plan);
-    if(deckChanged||!view)view=tg;
+    if(deckChanged||!view){cancelAnimationFrame(viewAnim);view=tg;} /* animacao do deck anterior nao pode sobrescrever a vista */
     else if(forceFit)setView(tg,true);
     else if([...nr.map(k=>S.roomIndex[k].r),...nc.map(k=>S.corrIndex[k].r)].some(outsideView))setView(tg,true);
     viewKey=key;forceFit=false;}
@@ -225,7 +272,11 @@ function renderCard(deckId){
   if(r){const pr=r.n.split(' · '),code=/^M\d+$/.test(pr[0])?pr[0]:'';const area=Math.round(r.r[2]*r.r[3]);head=`<span>${esc(code)}</span><span>${esc(d.lvl)}</span>`;title=r.n.toUpperCase();text=descOf(r);}
   else if(d){head=`<span>${esc(d.lvl)} · ${esc(d.elev)}</span><span></span>`;title=d.name.toUpperCase();text=d.intro||'';}
   else{head='<span>—</span><span></span>';title='NO DATA';text='Sem dados. Nenhuma informação disponível neste nível.';}
-  const rd=$('recdesc');if(rd)rd.textContent=text||'';
+  const vc=LAYER==='vent'?ventCardHTML():null;
+  c.classList.toggle('vcard',!!(vc&&vc.deck===deckId));
+  /* em tela cheia o cartao da mesa some: a ficha do duto vai inteira pra faixa de descricao */
+  if(vc&&vc.deck===deckId){const rd2=$('recdesc');if(rd2){rd2.className='vrd';rd2.innerHTML=`<b>${esc(vc.title)}</b>${vc.body.replace(/<br>/g,' · ')}`;}c.innerHTML=`${tapes}<div class="k"><span>DUCT SYSTEM</span><span>${esc(d?d.lvl:'')}</span></div><h4>${esc(vc.title)}</h4>${vc.body}`;cardKey='vent';c.dataset.has='';typeTok++;return;}
+  const rd=$('recdesc');if(rd){rd.className='';rd.textContent=text||'';}
   const key=(r?r.id:deckId||'-')+'|'+text;
   if(key===cardKey&&c.dataset.has){ // so atualiza o cabecalho (ex.: porcentagem)
     const k=c.querySelector('.k');if(k)k.innerHTML=head;return;}
@@ -360,7 +411,7 @@ function start(sessionRef){
     if(key==='h'){goPin();e.preventDefault();return;}
     if(key==='z'){zoomToRoom();e.preventDefault();return;}
     if(key==='t'){applyTheme(theme==='dark'?'light':'dark');e.preventDefault();return;}
-    if(key==='Escape'){if(selRoom){selRoom=null;const dk=shownDeckId();renderPlan(dk);renderRecord(dk);renderCard(dk);}else if(fullMode)setFull(false);e.preventDefault();return;}
+    if(key==='Escape'){if(LAYER==='vent'&&(ventSel||ventA)){ventSel=null;ventA=null;ventB=null;const dk=shownDeckId();renderPlan(dk);renderCard(dk);}else if(selRoom){selRoom=null;const dk=shownDeckId();renderPlan(dk);renderRecord(dk);renderCard(dk);}else if(fullMode)setFull(false);e.preventDefault();return;}
     if(fullMode&&(key==='ArrowUp'||key==='PageUp')){stepDeck(-1);e.preventDefault();return;}
     if(fullMode&&(key==='ArrowDown'||key==='PageDown')){stepDeck(1);e.preventDefault();return;}
     if(!view)return;
@@ -380,8 +431,15 @@ function start(sessionRef){
   const pw=$('planwrap');let drag=null;
   const shownDeck=()=>forcedLevel()?activeDeck():curDeck;
   pw.addEventListener('click',e=>{if(dragMoved){dragMoved=false;return;}
+    if(LAYER==='vent'){const vn=e.target.closest('[data-vn]'),vs=e.target.closest('[data-vs]');
+      if(vn||vs){if(vn)ventClick(vn.dataset.vn);else{ventSel=vs.dataset.vs;selRoom=null;}const dk=shownDeck();renderPlan(dk);renderRecord(dk);renderCard(dk);return;}
+      ventSel=null;ventA=null;ventB=null;}
     const r=e.target.closest('[data-room]');selRoom=r&&revRooms()[r.dataset.room]?r.dataset.room:null;
     const deck=shownDeck();renderPlan(deck);renderRecord(deck);renderCard(deck);});
+  const ventChip=e=>{const b=e.target.closest('[data-vc]');if(!b)return;const a=b.dataset.vc;
+    if(a==='clear'){ventA=null;ventB=null;const dk=shownDeck();renderPlan(dk);renderCard(dk);return;}
+    const [,dk_,id]=a.split(':');ventGo(dk_,id);};
+  $('ncard').addEventListener('click',ventChip);$('recdesc').addEventListener('click',ventChip);
   pw.addEventListener('pointerdown',e=>{if(!view)return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(pointers.size===2){const [a,b]=[...pointers.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)};drag=null;return;}
     drag={x:e.clientX,y:e.clientY,vx:view.x,vy:view.y,moved:false};});
@@ -412,9 +470,10 @@ function start(sessionRef){
     Object.keys(cams).forEach(id=>{const p=cams[id]&&cams[id].pulledAt;if(!p||seenPulls[id]===p)return;seenPulls[id]=p;if(now-p<CAM_DURATION)playCamera(id);});renderCameras();});
   ref.child('station').on('value',snap=>{STATE=snap.val()||{};
     if(curDeck&&!isUnlocked(levelOfDeck(curDeck))){curDeck=null;selRoom=null;}
-    renderAll();
+    renderAll();pulseAlarm();
     const f=mapState().focus;if(f&&f.at&&f.at!==lastFocusAt){lastFocusAt=f.at;if(Date.now()-f.at<12000)focusRoom(f.room);}});
   setInterval(renderCameras,1000);
+  setInterval(()=>{if(LAYER==='vent'&&STATE.vent&&STATE.vent.pulse&&$('view-map').style.display!=='none'){const dk=shownDeckId();renderPlan(dk);}},3000);
   setInterval(()=>{const t=new Date().toTimeString().slice(0,8);const c=$('clock'),tc=$('camtc');if(c)c.textContent=t;if(tc)tc.textContent=t;},1000);
   renderAll();
 }

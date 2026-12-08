@@ -6,7 +6,7 @@
 <title>KELVARA // PLATFORM SYSTEMS</title>
 <link rel="stylesheet" href="tools/vendor/fonts.css">
 <link rel="stylesheet" href="tools/vendor/fonts-docs.css">
-<link rel="stylesheet" href="station.css?v=n1">
+<link rel="stylesheet" href="station.css?v=v1">
 </head>
 <body>
 <div id="scene">
@@ -62,7 +62,7 @@
               <div id="topinfo" style="font-size:10px;letter-spacing:.2em;color:var(--ink-dim)"></div>
             </div>
             <div id="planwrap"></div>
-            <div id="recstrip"><span class="lbl">ROOM</span><b id="recName">—</b><span class="sp"></span><span class="key" id="planKey"></span></div>
+            <div id="recstrip"><span class="lbl">ROOM</span><b id="recName">—</b><span class="stat" id="recStat" style="display:none"></span><span class="sp"></span><span class="key" id="planKey"></span></div>
             <div id="recdesc"></div>
             <div class="tick" id="ticker"></div>
           </div>
@@ -103,9 +103,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="firebase-config.js"></script>
 <script src="station-data.js?v=p1"></script>
-<script src="station-eq.js?v=p1"></script><script src="station-eq-rooms.js?v=p1"></script><script src="station-systems.js?v=p1"></script>
-<script src="station-render.js?v=p1"></script>
-<script src="station-app.js?v=p1"></script>
+<script src="station-eq.js?v=p1"></script><script src="station-eq-rooms.js?v=p1"></script><script src="station-vent.js?v=v1"></script><script src="station-systems.js?v=v1"></script>
+<script src="station-render.js?v=v1"></script>
+<script src="station-app.js?v=v1"></script>
 <script>
 var _unsubAuth = firebase.auth().onAuthStateChanged(function(_authUser){
   if(!_authUser) return;
