@@ -9,6 +9,11 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const pad=n=>String(n).padStart(2,'0');
 const hhmm=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes());};
 const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+/* texto de campanha por sala: SO do mestre. Vem de station-gm-lore.local.js (no PC dele) ou do arquivo que ele
+   carregou neste navegador (localStorage). Nunca vai pro Firebase nem pro GitHub. */
+const LORE_KEY='deserto:gmlore';
+function readLore(){if(window.STATION_GM_LORE)return window.STATION_GM_LORE;try{const o=JSON.parse(localStorage.getItem(LORE_KEY)||'null');return o&&o.rooms?o:null;}catch(e){return null;}}
+function parseLore(text){const i=text.indexOf('window.STATION_GM_LORE'),j=i<0?-1:text.indexOf('=',i);const o=JSON.parse((j<0?text:text.slice(j+1)).trim().replace(/;\s*$/,''));if(!o||!o.rooms)throw new Error('sem salas');return o;}
 
 function init(sessionRef){
   const ref=sessionRef.child('station'),gmRef=sessionRef.child('gm/mapnotes');
@@ -16,6 +21,7 @@ function init(sessionRef){
   let ST={},deck='module',sel=null,pinMode=false,neigh=true,GMN={},lastP=null,mouse=null,ventMode=false,markMode=false,GMV={};
   const gmVent=sessionRef.child('gm/vent');
   const hist=[]; // pilha de desfazer: {label, inv}
+  let LORE=readLore(),loreErr='';
 
   root.innerHTML=`
   <div class="card">
@@ -37,6 +43,7 @@ function init(sessionRef){
     </div>
     <div id="mpProps" style="display:none;margin-top:14px"></div>
     <div id="mpSel" style="margin-top:14px"></div>
+    <input type="file" id="mpLoreFile" accept=".js,.json" style="display:none">
   </div>
   <div class="card">
     <div class="hd"><div class="name"><b>AVISO</b> // faixa vermelha no terminal</div><span id="mpTkSt" style="font-size:10px;letter-spacing:.1em;color:var(--ink-dim)"></span></div>
@@ -113,6 +120,18 @@ function init(sessionRef){
     const p=R.plan(d,st,{W:PR&&PR.active()?PR.width():800,maxH:PR&&PR.active()?99999:560,id:'gm',key:!ventMode});lastP=p;$('mpPlan').innerHTML=p.svg;
     $('mpPlan').querySelectorAll('[data-room],[data-corr]').forEach(e=>{e.style.cursor=pinMode?'crosshair':(PR&&PR.active()?(PR.armed()?'copy':'default'):'pointer');});
   }
+  function loreHtml(id){
+    const head=extra=>`<div style="display:flex;align-items:center;gap:10px;margin-bottom:5px"><div style="font-size:10px;letter-spacing:.2em;color:var(--live)">NA CAMPANHA <span style="color:var(--ink-dim)">· só você vê</span></div>${extra||''}</div>`;
+    const btn=t=>`<button class="btn" id="mpLoreBtn" style="padding:3px 9px;font-size:10px;margin-left:auto">${t}</button>`;
+    const box=inner=>`<div id="mpLore" style="font-size:12.5px;background:var(--bg);border:1px solid var(--live-dim);border-radius:4px;padding:10px 12px;margin-bottom:12px;line-height:1.55">${inner}</div>`;
+    const err=loreErr?`<div style="color:var(--warn);margin-top:6px">${esc(loreErr)}</div>`:'';
+    if(!LORE)return head(btn('CARREGAR ARQUIVO'))+box(`<span style="color:var(--ink-dim)">O texto de campanha não está neste navegador. Carregue o <b>station-gm-lore.local.js</b> do seu PC (ele fica só aqui, não vai pra internet).</span>${err}`);
+    const L=LORE.rooms[id],again=window.STATION_GM_LORE?'':btn('trocar arquivo');
+    if(!L)return head(again)+box('<span style="color:var(--ink-dim)">sem texto de campanha</span>'+err);
+    const chip=t=>`<span style="font-size:10px;letter-spacing:.1em;border:1px solid var(--line);border-radius:3px;padding:1px 6px;color:var(--ink-dim)">${esc(t)}</span>`;
+    const chips=(L.s?L.s.split(' ').map(n=>chip('S'+n)):[]).concat(L.q?[chip(L.q)]:[]).join(' ');
+    return head(again)+box(`<div style="color:var(--ink);margin-bottom:6px">${esc(L.u)}</div>${chips?`<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px">${chips}</div>`:''}${L.c?`<ul style="margin:0;padding-left:16px">${L.c.map(x=>`<li style="margin-bottom:3px">${esc(x)}</li>`).join('')}</ul>`:''}${L.i?`<div style="margin-top:7px;color:var(--ink-dim);border-top:1px dashed var(--line);padding-top:6px"><b style="font-size:10px;letter-spacing:.14em">SUGESTÃO, NÃO É CANON</b><br>${esc(L.i)}</div>`:''}${err}`);
+  }
   function drawSel(){
     const box=$('mpSel');
     if(!sel){box.innerHTML=`<div style="font-size:11px;color:var(--ink-dim)">Nenhuma sala selecionada.</div>`;return;}
@@ -127,9 +146,11 @@ function init(sessionRef){
     <textarea id="mpDesc" style="width:100%;min-height:96px;background:var(--panel2);border:1px solid var(--live-dim);border-radius:4px;color:var(--ink);font-family:inherit;font-size:13px;line-height:1.6;padding:10px 12px;resize:vertical;margin-bottom:12px">${esc(curDesc(r))}</textarea>
     <div style="font-size:10px;letter-spacing:.2em;color:${g&&g.p?'var(--live)':'var(--ink-dim)'};margin-bottom:5px">DESCRIÇÃO DO GUARDIÃO ${g?(g.p?'· PARADA DO TOUR':'· SÓ PASSA NA FRENTE'):''}</div>
     <div style="font-size:12.5px;background:var(--panel2);border:1px solid ${g&&g.p?'var(--live-dim)':'var(--line)'};border-radius:4px;padding:10px 12px 8px 26px;margin-bottom:12px;line-height:1.55"><ul style="margin:0">${bl||'<li style="list-style:none;margin-left:-14px;color:var(--ink-dim)">sem texto cadastrado</li>'}</ul></div>
+    ${loreHtml(sel)}
     <div style="font-size:10px;letter-spacing:.2em;color:var(--ink-dim);margin-bottom:5px">SUAS NOTAS (só você vê)</div>
     <textarea id="mpGmNote" style="width:100%;min-height:80px;background:var(--bg);border:1px solid var(--line);border-radius:4px;color:var(--ink);font-family:inherit;font-size:13px;padding:8px 10px;resize:vertical" placeholder="Props, quem está aqui, o que muda por ato.">${esc(GMN[sel]||'')}</textarea>`;
     $('mpTog').addEventListener('click',()=>toggleRoom(sel));
+    const lb=$('mpLoreBtn');if(lb)lb.addEventListener('click',()=>$('mpLoreFile').click());
     $('mpFocus').addEventListener('click',()=>{const id=sel,upd={};if(!revRooms()[id])roomUpd(id,upd);upd['map/focus']={room:id,at:Date.now()};
       const revealing=!!upd['map/rooms/'+id];if(revealing)apply(Object.assign({},upd),'revelou e destacou '+S.roomIndex[id].n);else ref.update(upd);
       $('mpFocusSt').textContent='✓ na tela da mesa';setTimeout(()=>{const x=$('mpFocusSt');if(x)x.textContent='';},2200);});
@@ -165,6 +186,10 @@ function init(sessionRef){
   }
   function drawAll(){drawDecks();drawPlan();drawSel();drawNotes();drawUndo();drawVent();
     $('mpPin').classList.toggle('on',pinMode);$('mpPinTxt').textContent=pinMode?'CLIQUE NO MAPA…':'POSICIONAR PINO';}
+
+  $('mpLoreFile').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
+    f.text().then(t=>{const o=parseLore(t);LORE=o;loreErr='';try{localStorage.setItem(LORE_KEY,JSON.stringify(o));}catch(x){loreErr='Carregado só até fechar a aba: o navegador não deixou guardar.';}})
+      .catch(()=>{loreErr='Esse arquivo não é o texto de campanha (esperado: station-gm-lore.local.js).';}).then(drawSel);});
 
   /* ---- busca de salas ---- */
   function search(q){

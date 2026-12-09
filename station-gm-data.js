@@ -643,10 +643,10 @@ window.STATION_GM={text:{
  "cd_rsk": {
   "p": 1,
   "b": [
-   "Cabine industrial com grade nos dois lados",
-   "Uma lâmpada só",
-   "Nove minutos, patamar a cada vinte metros",
-   "Depois do quarto patamar não tem rádio"
+   "Risers descendo pelo vão, cada um com o número pintado",
+   "Braçadeiras de aço presas na parede, ferrugem nova em duas",
+   "Escada de gaiola encostada, com o portão no cadeado",
+   "O mar sobe e desce lá embaixo, ouve-se antes de ver"
   ]
  },
  "cd_hpu": {

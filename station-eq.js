@@ -66,7 +66,7 @@ EQ.winch=(r,a,w,h)=>{a.ci(w*.4,h/2,3.4);a.ci(w*.4,h/2,1.4);a.ci(w*.4,h/2,.4,1);a
 EQ.pumps=(r,a,w,h)=>{[2.5,6.8].forEach(x=>{a.rc(x,2,3,5,.5);a.ci(x+1.5,4.5,1.1);a.rc(x+.5,7,2,1.8);});a.ln(1,h-1.6,w-1,h-1.6);a.ln(1,h-1.1,w-1,h-1.1);};
 EQ.rov=(r,a,w,h)=>{[2,w/2+.5].forEach((x,i)=>{a.rc(x,2.2,w/2-2.5,4.2,.6);a.ci(x+1.4,4.3,.8);a.ci(x+(w/2-2.5)-1.4,4.3,.8);a.ln(x,4.3,x+w/2-2.5,4.3);});a.rc(1,h-3.4,w-2,1.2);for(let i=0;i<3;i++)a.rc(2+i*2.6,h-4.2,1.8,.7,0,1);};
 EQ.waste=(r,a,w,h)=>{a.ci(2.4,2.4,.8);a.ci(4.2,2.4,.8);a.ci(2.4,4.1,.8);a.rc(w-5,h-4.6,3.4,2.6);a.ln(1,h-1.8,w-1,h-1.8);a.ci(w-3,2.5,1);};
-EQ.lift=(r,a,w,h)=>{a.rc(.5,.5,w-1,3);a.ln(.5,.5,w-.5,3.5);a.ln(w-.5,.5,.5,3.5);const n=7;for(let i=1;i<n;i++)a.ln(.4,3.8+i*(h-4.4)/n,w-.4,3.8+i*(h-4.4)/n);};
+EQ.lift=(r,a,w,h)=>{const m=.45;a.rc(m,m,w-2*m,h-2*m,0);a.ln(m,m,w-m,h-m);a.ln(w-m,m,m,h-m);a.rc(m+.15,m,.2,h-2*m,0,1);a.rc(w-m-.35,m,.2,h-2*m,0,1);};EQ.lift.noclip=true;
 EQ.hatch=(r,a,w,h)=>{a.ci(w/2,Math.min(h/2,4),.9);a.ln(w/2-.9,Math.min(h/2,4),w/2+.9,Math.min(h/2,4));a.ln(w/2,Math.min(h/2,4)-.9,w/2,Math.min(h/2,4)+.9);};
 EQ.ahu=(r,a,w,h)=>{[[.8,1],[.8,9]].forEach(([x,y])=>{a.rc(x,y,w-1.6,6.4);a.ci(x+2.2,y+3.2,1.5);a.ci(x+4.8,y+3.2,1.5);a.ln(x+7,y,x+7,y+6.4);a.ln(x+7.6,y,x+7.6,y+6.4);});};
 EQ.antenna=(r,a,w,h)=>{a.ci(w/2,h/2,.6,1);for(let k=0;k<6;k++){const t=k*Math.PI/3;a.ln(w/2,h/2,w/2+Math.cos(t)*7,h/2+Math.sin(t)*2.1);}a.ci(w*.28,h/2,1.6);a.ln(w*.28-1.6,h/2,w*.28+1.6,h/2);a.ln(w/2,h/2,w-1,h-.8);};
@@ -90,18 +90,18 @@ EQ.laundry=(r,a,w,h)=>{for(let i=0;i<4;i++){a.rc(.8+i*(w-1.6)/6,.6,(w-1.6)/6-.2,
 EQ.infirmary=(r,a,w,h)=>{a.rc(.8,.8,1,2.2,0,1);a.rc(2.4,.8,1,2.2,0,1);a.rc(w-2.4,.6,1.8,1.2);a.ci(w-1.4,h-1.1,.4);a.rc(w-4.8,h-1.8,1.4,1.1,0,1);};
 
 /* ---- cabines pequenas (2 pessoas, janela pro lado de fora) ---- */
-EQ.cabinrow=(r,a,w,h)=>{const c=r.cab,n=c.n,horiz=(c.side==='n'||c.side==='s');
-  const cw=(horiz?w:h)/n,dep=horiz?h:w,toward=(c.side==='s'||c.side==='e')?1:-1; // lado da porta
+/* cabine de 2: beliche numa divisoria (cabeceira na escotilha, escada nos pes), escrivaninha dobravel na outra,
+   armarios estreitos no lado da porta, fora do giro. u = ao longo da fileira, v = da escotilha pro corredor. */
+EQ.cabinrow=(r,a,w,h)=>{const c=r.cab,n=c.n,horiz=(c.side==='n'||c.side==='s'),sealed=r.st==='sealed';
+  const cw=(horiz?w:h)/n,dep=horiz?h:w;
   for(let i=1;i<n;i++){horiz?a.wall(i*cw,0,i*cw,h):a.wall(0,i*cw,w,i*cw);}
-  for(let i=0;i<n;i++){
-    const o=i*cw;
-    // beliche: encostado numa parede lateral, cabeca na parede da janela
-    const bx=horiz?o+.35:0,by=horiz?0:o+.35;
-    if(horiz){const wy=toward>0?.4:dep-2.5;a.rc(o+.35,wy,.95,2.1,0,1);a.rc(o+1.4,wy,.95,2.1,0);a.ln(o+.35,wy+.55,o+1.3,wy+.55);
-      a.rc(o+cw-1.2,toward>0?.4:dep-1.4,.8,1.0);a.rc(o+cw-1.9,toward>0?.4:dep-1.2,.7,.7,0,1);}
-    else{const wx=toward>0?.4:dep-2.5;a.rc(wx,o+.35,2.1,.95,0,1);a.rc(wx,o+1.4,2.1,.95,0);a.ln(wx+.55,o+.35,wx+.55,o+1.3);
-      a.rc(toward>0?.4:dep-1.4,o+cw-1.2,1.0,.8);a.rc(toward>0?.4:dep-1.2,o+cw-1.9,.7,.7,0,1);}
-  }};
+  for(let i=0;i<n;i++){const o=i*cw;
+    const box=(u,v,uw,vl,rx,f)=>{if(horiz)a.rc(o+u,c.side==='s'?v:h-v-vl,uw,vl,rx,f);else a.rc(c.side==='e'?v:w-v-vl,o+u,vl,uw,rx,f);};
+    box(.32,.35,1.15,2.2,.1,0);box(.47,.48,.85,.44,.12,1);if(!sealed)box(.32,1.2,1.15,1.35,.08,1);
+    box(1.52,1.3,.32,1.2,0,0);[1.5,1.8,2.1].forEach(v=>box(1.52,v,.32,.07,0,1));
+    if(!sealed){box(cw-.98,.45,.66,1.35,.05,0);box(cw-1.62,.85,.54,.54,.16,1);}
+    box(cw-1.12,dep-.95,.4,.62,0,1);box(cw-.72,dep-.95,.4,.62,0,1);
+  }};EQ.cabinrow.noclip=true;
 EQ.roundlounge=(r,a,w,h)=>{const c=w/2,R=c-.9;
   // armarios individuais em arco na parede norte e oeste (um por pessoa)
   for(let k=0;k<14;k++){const t=Math.PI*(1.05+k*.0875);const x=c+Math.cos(t)*(R-.5),y=c+Math.sin(t)*(R-.5);a.rc(x-.35,y-.35,.7,.7,0,1);}

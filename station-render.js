@@ -101,6 +101,8 @@ function plan(deck,st,o){
    <pattern id="${id}c" width="7" height="7" patternTransform="rotate(-45)" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="${T.corr}"/><line x1="0" y1="0" x2="0" y2="7" stroke="${T.wall}" stroke-width=".6" opacity=".45"/></pattern>
    <pattern id="${id}b" width="9" height="9" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><rect width="9" height="9" fill="${T.sealBg}"/><line x1="0" y1="0" x2="0" y2="9" stroke="${T.wall}" stroke-width="1" opacity=".5"/></pattern>
    <pattern id="${id}d" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 5L5 0" stroke="${T.grate}" stroke-width=".8"/></pattern>
+   <pattern id="${id}ft" x="${f1(ox)}" y="${f1(oy)}" width="${f1(P(1))}" height="${f1(P(1))}" patternUnits="userSpaceOnUse"><path d="M0 0H${f1(P(1))}M0 0V${f1(P(1))}" stroke="${T.equip}" stroke-width=".5" opacity=".22" fill="none"/></pattern>
+   <pattern id="${id}fg" x="${f1(ox)}" y="${f1(oy)}" width="${f1(P(.6))}" height="${f1(P(.6))}" patternUnits="userSpaceOnUse"><path d="M0 0H${f1(P(.6))}" stroke="${T.equip}" stroke-width=".7" opacity=".2" fill="none"/></pattern>
    <marker id="${id}m" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="${T.route}"/></marker></defs>`;
   /* grade estrutural + bolhas */
   const gx0=Math.floor(bb[0]/10)*10,gy0=Math.floor(bb[1]/10)*10;
@@ -299,7 +301,8 @@ function plan(deck,st,o){
     rooms.forEach(r=>{if(out&&r.t==='ext')return;(r.d||[]).forEach(d=>{s+=door(r,d);});});
     rooms.forEach(r=>{if(r.cab)s+=windows(r);});
     // equipamento
-    if(mode==='f')rooms.forEach(r=>{const eq=(window.STATION_EQ_ROOM&&window.STATION_EQ_ROOM[r.id])||window.STATION_EQ[r.eq];if(!eq||(st.showEq===false&&!STRUCT[r.eq])||(st.noeq&&st.noeq[r.id])||veiled(r))return;const a=api(r);try{eq(r,a.api,r.r[2],r.r[3]);}catch(e){}const kid=`${id}k${r.id}`;s+=`<clipPath id="${kid}"><path clip-rule="evenodd" d="${clipPath(r)}"/></clipPath><g pointer-events="none" clip-path="url(#${kid})">${a.get()}</g>`;});
+    /* sala com desenho proprio (noclip) ja foi desenhada em volta das portas; o desenho generico continua recortado nelas */
+    if(mode==='f')rooms.forEach(r=>{const eq=(window.STATION_EQ_ROOM&&window.STATION_EQ_ROOM[r.id])||window.STATION_EQ[r.eq];if(!eq||(st.showEq===false&&!STRUCT[r.eq])||(st.noeq&&st.noeq[r.id])||veiled(r))return;const a=api(r);try{eq(r,a.api,r.r[2],r.r[3]);}catch(e){console.warn('equipamento',r.id,e);}if(eq.noclip){s+=`<g data-eq="${r.id}" pointer-events="none">${a.get()}</g>`;return;}const kid=`${id}k${r.id}`;s+=`<clipPath id="${kid}"><path clip-rule="evenodd" d="${clipPath(r)}"/></clipPath><g data-eq="${r.id}" pointer-events="none" clip-path="url(#${kid})">${a.get()}</g>`;});
     rooms.forEach(r=>{s+=columns(r);});
     // etiquetas (desenhadas depois de tudo, ver LAB)
     let lab='';rooms.forEach(r=>{lab+=label(r,mode);});
@@ -316,7 +319,13 @@ function plan(deck,st,o){
     const S=`fill="none" stroke="${T.equip}" stroke-width="${sealed?.7:.95}"${dash}`,F=`fill="${T.eqFill}" stroke="${T.equip}" stroke-width="${sealed?.7:.95}"${dash}`;
     const ax=v=>f1(X(rx+v)),ay=v=>f1(Y(ry+v));
     const a={
-      rc:(x,y,w,hh,rx_,f)=>{o_+=`<rect x="${ax(x)}" y="${ay(y)}" width="${f1(P(w))}" height="${f1(P(hh))}" ${rx_?`rx="${f1(P(rx_))}"`:''} ${f?F:S}/>`;},
+      rc:(x,y,w,hh,rx_,f,dsh)=>{o_+=`<rect x="${ax(x)}" y="${ay(y)}" width="${f1(P(w))}" height="${f1(P(hh))}" ${rx_?`rx="${f1(P(rx_))}"`:''} ${f?F:S}${dsh?' stroke-dasharray="4 3"':''}/>`;},
+      /* polilinha/poligono em pares x,y; pipe = tubo (linha dupla) */
+      pl:(pts,closed,f,dsh,pipe)=>{let d='';for(let i=0;i<pts.length;i+=2)d+=(i?'L':'M')+ax(pts[i])+' '+ay(pts[i+1]);if(closed)d+='Z';
+        if(pipe){o_+=`<path d="${d}" fill="none" stroke="${T.equip}" stroke-width="${f1(Math.max(2.2,P(.34)))}" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${T.eqFill}" stroke-width="${f1(Math.max(.8,P(.34)-1.6))}" stroke-linejoin="round"/>`;return;}
+        o_+=`<path d="${d}" ${f?F:S}${dsh?' stroke-dasharray="4 3"':''} stroke-linejoin="round"/>`;},
+      /* textura de piso (area molhada = ladrilho; conves de processo = grade) */
+      floor:k=>{const m=WE+.05;o_+=`<rect x="${ax(m)}" y="${ay(m)}" width="${f1(P(rw-2*m))}" height="${f1(P(rh-2*m))}" fill="url(#${id}${k==='tile'?'ft':'fg'})"/>`;},
       ci:(x,y,rr,f,dsh)=>{o_+=`<circle cx="${ax(x)}" cy="${ay(y)}" r="${f1(P(rr))}" ${f?F:S}${dsh?' stroke-dasharray="4 3"':''}/>`;},
       ln:(x1,y1,x2,y2)=>{o_+=`<path d="M${ax(x1)} ${ay(y1)}L${ax(x2)} ${ay(y2)}" ${S}/>`;},
       wall:(x1,y1,x2,y2)=>{o_+=`<path d="M${ax(x1)} ${ay(y1)}L${ax(x2)} ${ay(y2)}" stroke="${T.wall}" stroke-width="1.7" fill="none"/>`;},
@@ -361,6 +370,9 @@ function plan(deck,st,o){
     const j=(sx)=>`M${f1(X(cx+tx*sx*dw/2-nx*.31))} ${f1(Y(cy+ty*sx*dw/2-ny*.31))}L${f1(X(cx+tx*sx*dw/2+nx*.31))} ${f1(Y(cy+ty*sx*dw/2+ny*.31))}`;
     o_+=`<path d="${j(-1)}${j(1)}" stroke="${T.wall}" stroke-width="1.2" fill="none"/>`;
     if(k==='open'||k==='wide')return o_;
+    /* elevador: porta de correr (duas folhas dentro da parede), nunca folha girando dentro do carro */
+    if(r.eq==='lift'){const a0=gap(-.2,-.06),b0=gap(.06,.2),half=g_=>horiz?[g_[0],g_[1],g_[2]/2,g_[3]]:[g_[0],g_[1],g_[2],g_[3]/2],other=g_=>horiz?[g_[0]+g_[2]/2,g_[1],g_[2]/2,g_[3]]:[g_[0],g_[1]+g_[3]/2,g_[2],g_[3]/2];
+      return o_+rect(half(a0),0,T.room,`stroke="${T.door}" stroke-width=".9"`)+rect(other(b0),0,T.room,`stroke="${T.door}" stroke-width=".9"`);}
     if(k==='gate'){const g=gap(-.1,.1);o_+=rect(g,0,'none',`stroke="${T.amber}" stroke-width="2" stroke-dasharray="4 3"`)+`<circle cx="${f1(X(cx))}" cy="${f1(Y(cy))}" r="${f1(P(.45))}" fill="${T.room}" stroke="${T.amber}" stroke-width="1.4"/>`;return o_;}
     const leaf=(hx,hy,ex,ey,len)=>{ // dobradica H, ponta da porta E, abre para dentro (-normal)
       const lx=hx-nx*len,ly=hy-ny*len;const cr=(lx-hx)*(ey-hy)-(ly-hy)*(ex-hx);
@@ -392,9 +404,12 @@ function plan(deck,st,o){
     const parts=r.n.split(' · ');const code=/^M\d+$/.test(parts[0])?parts[0]:'';const name=(code?parts.slice(1).join(' · '):r.n);
     const area=Math.round(w*hh);
     const wpx=P(w);let fs=Math.max(7,Math.min(10.5,wpx/(name.length*.6)));
-    let lines=[name];if(name.length*.58*fs>wpx*.94){const alt=name.split(' · ').length>1?name.split(' · '):name.split(' ');if(alt.length>1){const mid=Math.ceil(alt.length/2);lines=[alt.slice(0,mid).join(' '),alt.slice(mid).join(' ')];}
-      fs=Math.max(6.6,Math.min(fs*1.2,wpx/(Math.max(...lines.map(l=>l.length))*.6)));}
-    const pos=r.lp||(r.eq==='cabins'||w*hh<260?'c':'br');
+    const eqf=window.STATION_EQ_ROOM&&window.STATION_EQ_ROOM[r.id],lpm=eqf&&eqf.lp,nl=lpm&&lpm[2];
+    let lines=[name];if(nl===2||(nl!==1&&name.length*.54*fs>wpx*.95)){const alt=name.split(' · ').length>1?name.split(' · '):name.split(' ');if(alt.length>1){const mid=Math.ceil(alt.length/2);lines=[alt.slice(0,mid).join(' '),alt.slice(mid).join(' ')];}
+      fs=Math.max(6.6,Math.min(fs*1.2,10.5,wpx/(Math.max(...lines.map(l=>l.length))*.6)));}
+    /* sala com desenho proprio pode dizer onde o nome cabe (metros locais) e em quantas linhas */
+    if(nl===1)fs=Math.max(6.6,Math.min(fs,wpx*.95/(name.length*.54)));
+    const pos=lpm?'m':r.lp||(r.eq==='cabins'||w*hh<260?'c':'br');
     const n1=lines.length,tw=Math.max(...lines.map(l=>l.length),String(area).length+6)*.6*fs,th=n1*(fs+1.6)+8;
     const cand=[];
     const at=(p,fx,fy)=>{ // candidatos: p = 'br' | 't' | 'c' | ponto relativo (fx,fy) da sala
@@ -402,7 +417,7 @@ function plan(deck,st,o){
       if(p==='t')return {ax:X(x+w/2),ay:Y(y)+P(2.9),an:'middle'};
       const cx=fx==null?X(x+w/2):X(x+w*fx),cy=fy==null?Y(y+hh/2):Y(y+hh*fy);
       return {ax:cx,ay:cy-(n1-1)*(fs+1)/2,an:'middle'};};
-    cand.push(at(pos));
+    cand.push(lpm?at('g',lpm[0]/w,lpm[1]/hh):at(pos));
     const boxes=propBoxes(r);
     let best=cand[0];
     if(boxes.length){

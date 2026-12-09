@@ -123,6 +123,17 @@ if(q.get('run')){setTimeout(async()=>{const out=[];const ok=(n,c)=>out.push((c?'
   ev('pointerdown',document.querySelector('#mpPlan [data-room="md4"]'),cx,cy);ev('pointerup',document.querySelector('#mpPlan'),cx,cy);await sl(250);
   ok('marcador nasce numerado',Object.values(gp()).some(g=>g.k==='marc'&&g.lbl==='1'));
   ok('catalogo publico nao cita DRE',!/DRE|Carcosa|Coro/i.test(window.StationProps.order.map(i=>window.StationProps.items[i].n).join(' ')));
+  {localStorage.removeItem('deserto:gmlore');const tapR=()=>document.querySelector('#mpPlan [data-room="md4"]').dispatchEvent(new MouseEvent('click',{bubbles:true,shiftKey:true}));
+   if(/PROPS/.test(document.getElementById('mpMode').textContent))document.getElementById('mpMode').click();if(document.getElementById('mpVent').classList.contains('is-on'))document.getElementById('mpVent').click();document.querySelector('#mpDecks [data-d="module"]').click();await sl(300);tapR();await sl(300);
+   ok('campanha: sem arquivo, a ficha pede pra carregar',!!document.getElementById('mpLoreBtn')&&/CARREGAR/.test(document.getElementById('mpLoreBtn').textContent));
+   const send=async txt=>{const dt=new DataTransfer();dt.items.add(new File([txt],'lore.js'));const f=document.getElementById('mpLoreFile');f.files=dt.files;f.dispatchEvent(new Event('change'));await sl(500);};
+   await send('nao e o arquivo');ok('campanha: arquivo errado avisa e nao quebra',/esperado: station-gm-lore/.test(document.getElementById('mpSel').textContent));
+   await send('/* x */ window.STATION_GM_LORE={"v":1,"rooms":{"md4":{"u":"SEGREDO-TESTE","s":"1 2","q":"Fulano","c":["fato <b>x</b>"],"i":"ideia"}}};');
+   const t=(document.getElementById('mpLore')||{}).textContent||'';
+   ok('campanha: ficha mostra uso, sessoes, quem, canon e sugestao',t.indexOf('SEGREDO-TESTE')>=0&&t.indexOf('S1')>=0&&t.indexOf('Fulano')>=0&&t.indexOf('fato <b>x</b>')>=0&&t.indexOf('ideia')>=0);
+   ok('campanha: fica guardado neste navegador',(localStorage.getItem('deserto:gmlore')||'').indexOf('SEGREDO-TESTE')>=0);
+   ok('campanha: nada vai pro banco',JSON.stringify(data).indexOf('SEGREDO-TESTE')<0);
+   localStorage.removeItem('deserto:gmlore');}
   }catch(e){out.push('EXCECAO '+e.message+' @'+(e.stack||'').split('\\n')[1]);}
  const pre=document.createElement('pre');pre.id='testout';pre.textContent=out.join('\\n');document.body.appendChild(pre);},1200);}
 </script></body></html>`;

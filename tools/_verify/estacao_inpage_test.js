@@ -75,7 +75,7 @@ setTimeout(async()=>{
      sessionRef.child('station/map/rooms/md9').set({at:Date.now()});await sleep(300);
      ok('prop aparece quando a sala e revelada',!!document.querySelector('#planwrap [data-prop="pb"]'));
      ok('prop nao e clicavel no terminal',!!document.querySelector('#planwrap g.props[pointer-events="none"]'));
-     {const n0=document.querySelectorAll('#planwrap svg.cur g[clip-path]').length;sessionRef.child('station/map/noeq/md4').set(true);await sleep(300);
+     {const n0=document.querySelectorAll('#planwrap svg.cur g[data-eq]').length;sessionRef.child('station/map/noeq/md4').set(true);await sleep(300);
       {const est=Object.keys(STATION.roomIndex).filter(k=>/stair|lift|moonpool|shaft|jetty|tower|hatch|vest/.test(STATION.roomIndex[k].eq||'')&&STATION.roomIndex[k].deck==='module').length;ok('equipamento principal aparece nas salas reveladas',n0>est);}
       sessionRef.child('station/map/noeq/md4').set(null);
       sessionRef.child('station/map/props/L~md4~500~i1').set(Object.assign(mkp(q4),{sx:3,sy:1}));await sleep(300);
@@ -135,14 +135,14 @@ setTimeout(async()=>{
     {const mk=r=>({deck:'module',x:r[0]+r[2]/2,y:r[1]+r[3]/2,rot:0,sc:1,w:1,h:1,ops:[['rc',-.5,-.5,1,1,0,1]],lbl:'',inl:0,txt:0});
      sessionRef.child('station/map/props/pv').set(mk(STATION.roomIndex.md4.r));await sleep(250);
      ok('prop aparece antes de cobrir',!!document.querySelector('#planwrap [data-prop="pv"]'));
-     const eq0=document.querySelectorAll('#planwrap svg.cur g[clip-path]').length;
+     const eq0=document.querySelectorAll('#planwrap svg.cur g[data-eq]').length;
      sessionRef.child('station/map/veilAll').set(true);await sleep(300);
      const sv=document.querySelector('#planwrap svg.cur');
-     ok('mapa coberto some com o equipamento',document.querySelectorAll('#planwrap svg.cur g[clip-path]').length===0);
+     ok('mapa coberto some com o equipamento',document.querySelectorAll('#planwrap svg.cur g[data-eq]').length===0);
      ok('sala coberta some com o prop',!document.querySelector('#planwrap [data-prop="pv"]'));
      ok('sala coberta mostra so o nome',/WELLBAY/i.test(sv.textContent)&&!/528 m²/.test(sv.textContent));
      sessionRef.child('station/map/veilAll').set(null);sessionRef.child('station/map/props/pv').set(null);await sleep(250);
-     ok('descobrir volta o conteudo',document.querySelectorAll('#planwrap svg.cur g[clip-path]').length>0);
+     ok('descobrir volta o conteudo',document.querySelectorAll('#planwrap svg.cur g[data-eq]').length>0);
      ok('tamanho da sala nao aparece pro jogador',!/d m²/.test(document.querySelector('#planwrap svg.cur').textContent));}
     // tela cheia, setas trocam de nivel, pino
     ok('botao YOU ARE HERE aparece com pino',!$('btnPin').classList.contains('hid'));

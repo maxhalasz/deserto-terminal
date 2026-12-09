@@ -1,2 +1,5 @@
 # catalogo privado de props do mestre: so no PC do Max (repo e publico)
 station-props-gm.local.js
+
+# texto de campanha por sala, so no PC do mestre
+station-gm-lore.local.js
