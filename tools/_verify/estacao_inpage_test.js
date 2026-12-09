@@ -101,7 +101,7 @@ setTimeout(async()=>{
     ok('sem registro volta o padrao',/COMM SYNC/.test($('ticker').textContent));
     // pilha: bloco do alojamento integrado
     ok('contorno do bloco no module deck',!!document.querySelector('#stack .sk-blk'));
-    ok('heliponto A no teto +64 e sem H no weather',/HELIPORT A/.test($('stack').textContent)&&/\+64/.test($('stack').textContent)&&(($('stack').textContent.match(/>H</g)||[]).length===0)&&($('stack').innerHTML.match(/>H<\/text>/g)||[]).length===1);
+    ok('heliponto A no teto +64 e sem H no weather',/HELIPORT A/.test($('stack').textContent)&&/\+64/.test($('stack').textContent)&&(($('stack').textContent.match(/>H</g)||[]).length===0)&&!!document.querySelector('#stack [data-deck="lqR"] circle')&&!document.querySelector('#stack [data-lvl="weather"] text.hh'));
     ok('cotas do bloco: A +44, B +48, C +52, D +56, E +60 e weather = deck C',['+44','+48','+52','+56','+60'].every(c=>$('stack').textContent.indexOf(c)>=0)&&!/[+]58|[+]46/.test($('stack').textContent)&&/WEATHER = DECK C/.test($('stack').textContent));
     {const pw=()=>$('planwrap').innerHTML;$('btnLyVent').click();await sleep(400);ok('aba VENT escurece o mapa e mostra a rede',/VENTILATION/.test(pw())&&/rgba[(]10,10,9/.test(pw()));
      $('btnLyPower').click();await sleep(400);ok('aba POWER troca a rede',/>POWER</.test(pw())&&!/>VENTILATION</.test(pw()));
@@ -155,12 +155,31 @@ setTimeout(async()=>{
     document.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp',bubbles:true}));await sleep(300);
     ok('seta pra cima sobe de nivel',document.getElementById('recName').textContent===dn||/Module/i.test(document.getElementById('recName').textContent));
     for(let i=0;i<9;i++){document.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp',bubbles:true}));await sleep(120);}
-    ok('as setas passam pelos decks do alojamento',/Deck E|Living quarters/i.test(document.getElementById('recName').textContent));
+    ok('as setas passam pelos decks do alojamento e chegam ao heliponto',/Heliport/i.test(document.getElementById('recName').textContent));
     click($('btnPin'));await sleep(500);
     ok('YOU ARE HERE leva ao deck do pino',/Module/i.test(document.getElementById('recName').textContent)||/M\d|Boot|Control|Lounge|Gym|Crew|Officer|Electrical/i.test(document.getElementById('recName').textContent));
     document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));await sleep(150);
     document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));await sleep(250);
     ok('Esc sai da tela cheia',!document.body.classList.contains('full'));
+    // weather em dois niveis: patio de carga (+46) sob as passarelas (+52) e botao WALKWAYS
+    {const WD=window.STATION.DECKS.weather,lo=WD.rooms.filter(r=>r.lv==='lo').map(r=>r.id),tN=Date.now();
+     lo.forEach(id=>sessionRef.child('station/map/rooms/'+id).set({at:tN}));WD.corr.forEach(c=>sessionRef.child('station/map/corr/'+c.id).set(true));
+     click(document.querySelector('[data-lvl="weather"]'));await sleep(500);
+     const ghost=()=>(document.querySelector('#planwrap svg.cur').innerHTML.match(/stroke-dasharray="3 5" opacity="\.55"/g)||[]).length;
+     ok('WALKWAYS aparece no weather e mostra as passarelas por padrao',!$('btnWalk').classList.contains('hid')&&/ON/.test($('btnWalk').textContent)&&ghost()===0);
+     ok('patio de carga e salas do nivel baixo estao no DOM',!!document.querySelector('#planwrap [data-room="wd3"]')&&lo.length>=9&&lo.every(id=>document.querySelector('#planwrap [data-room="'+id+'"]')));
+     const htmlOn=document.querySelector('#planwrap svg.cur').innerHTML.length;
+     click($('btnWalk'));await sleep(400);
+     ok('WALKWAYS OFF esconde as passarelas (sobra o contorno tracejado)',/OFF/.test($('btnWalk').textContent)&&ghost()===WD.corr.filter(c=>c.ovr).length);
+     ok('escadas e patio continuam visiveis com as passarelas escondidas',!!document.querySelector('#planwrap [data-room="wd3"]')&&/\+46/.test(document.querySelector('#planwrap svg.cur').textContent));
+     document.dispatchEvent(new KeyboardEvent('keydown',{key:'w',bubbles:true}));await sleep(400);
+     ok('tecla W alterna de volta',/ON/.test($('btnWalk').textContent)&&ghost()===0&&document.querySelector('#planwrap svg.cur').innerHTML.length===htmlOn);
+     click(document.querySelector('[data-lvl="module"]'));await sleep(300);
+     ok('WALKWAYS some fora do weather',$('btnWalk').classList.contains('hid'));
+     click(document.querySelector('#stack [data-deck="lqR"]'));await sleep(300);
+     ok('heliponto e clicavel na pilha',/Heliport/i.test($('recName').textContent)&&!!document.querySelector('#planwrap svg.cur')&&$('btnWalk').classList.contains('hid'));
+     ok('camada VENT no heliponto nao quebra',(()=>{click($('btnLyVent'));const r=!!document.querySelector('#planwrap svg');click($('btnLyStruct'));return r;})());
+     lo.forEach(id=>sessionRef.child('station/map/rooms/'+id).set(null));}
     sessionRef.child('station/force').set('cellar');
     ok('forcado vai pro cellar',/Cellar deck/i.test($('recName').textContent)&&/DIRECTED VIEW/.test($('topinfo').innerHTML));
     sessionRef.child('station/force').set(null);

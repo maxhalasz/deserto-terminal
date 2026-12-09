@@ -13,10 +13,11 @@ const ids=new Set();
 const ENGLISH=new RegExp('\\b(the|and|with)\\b','i');
 Object.values(S.DECKS).forEach(d=>{
   console.log('\n== '+d.id+' '+d.name+'  bbox '+d.bbox.map(v=>v.toFixed(1)).join(' x ')+'  rooms '+d.rooms.length+' corr '+d.corr.length);
-  const items=[...d.rooms.map(r=>({k:'sala',id:r.id,r:r.r})),...d.corr.map(c=>({k:'corredor',id:c.id,r:c.r})),...(d.voids||[]).map((v,i)=>({k:'vazio',id:d.id+':void'+i,r:v})),...(d.blocks||[]).filter(b=>!b.open).map((b,i)=>({k:'bloco',id:d.id+':bloco'+i,r:b.r}))];
+  const items=[...d.rooms.map(r=>({k:'sala',id:r.id,r:r.r,lv:r.lv==='lo'?'lo':'up'})),...d.corr.map(c=>({k:'corredor',id:c.id,r:c.r,lv:'up'})),...(d.voids||[]).map((v,i)=>({k:'vazio',id:d.id+':void'+i,r:v,lv:'up'})),...(d.blocks||[]).filter(b=>!b.open).map((b,i)=>({k:'bloco',id:d.id+':bloco'+i,r:b.r,lv:'up'}))];
   items.forEach(i=>{if(ids.has(i.id))E('id duplicado '+i.id);ids.add(i.id);});
   for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){
     if(items[i].k==='corredor'&&items[j].k==='corredor')continue; // corredores podem se cruzar (uniao)
+    if(items[i].lv!==items[j].lv)continue; // nivel baixo (+46) fica por baixo das passarelas (+52): pode haver sobreposicao no desenho
     if(ovl(items[i].r,items[j].r))E(d.id+': '+items[i].k+' '+items[i].id+' sobrepoe '+items[j].k+' '+items[j].id);}
   // portas
   d.rooms.forEach(r=>{
@@ -60,14 +61,14 @@ Object.values(S.DECKS).forEach(d=>{
 
 /* ---------- escadas e elevadores alinhados entre os decks (mesmo x,y; LQ usa a origem do bloco) ---------- */
 {
-  const chains=[['weather','module','cellar'],['lqE','lqD','lqC','lqB','lqA','module']];
+  const chains=[['weather','module','cellar'],['lqR','lqE','lqD','lqC','lqB','lqA','module']];
   const BK=S.BLOCK?[S.BLOCK.org[0],S.BLOCK.org[1],S.BLOCK.size[0],S.BLOCK.size[1]]:null;
   const inBlock=a=>BK&&a.x>=BK[0]&&a.x<=BK[0]+BK[2]&&a.y>=BK[1]&&a.y<=BK[1]+BK[3];
   const itemsOf=d=>{const org=d.org||[0,0],out=[];
     d.rooms.forEach(r=>{const c=[r.r[0]+r.r[2]/2+org[0],r.r[1]+r.r[3]/2+org[1]];
       if(r.t==='stair')out.push({id:r.id,x:c[0],y:c[1],dir:r.dir||'ud',kind:'stair'});
       else if(r.eq==='lift')out.push({id:r.id,x:c[0],y:c[1],dir:'ud',kind:'lift'});});
-    (d.stairs||[]).forEach(s=>out.push({id:'overlay@'+s.x+','+s.y,x:s.x+org[0],y:s.y+org[1],dir:s.dir||'ud',kind:s.k==='lift'?'lift':'stair'}));
+    (d.stairs||[]).filter(s=>!s.lo).forEach(s=>out.push({id:'overlay@'+s.x+','+s.y,x:s.x+org[0],y:s.y+org[1],dir:s.dir||'ud',kind:s.k==='lift'?'lift':'stair'}));
     return out;};
   chains.forEach((ch,ci)=>{for(let i=0;i<ch.length-1;i++){
     const U=S.DECKS[ch[i]],L=S.DECKS[ch[i+1]];if(!U||!L)continue;
@@ -75,7 +76,8 @@ Object.values(S.DECKS).forEach(d=>{
     const dn=itemsOf(U).filter(a=>part(U,a)&&(a.dir==='dn'||a.dir==='ud')),up=itemsOf(L).filter(a=>part(L,a)&&(a.dir==='up'||a.dir==='ud'));
     // o topo da torre (E) e o fundo da cadeia nao tem par acima/abaixo; so se confere o par adjacente
     dn.forEach(a=>{if(!up.some(b=>b.kind===a.kind&&Math.hypot(a.x-b.x,a.y-b.y)<=.8))E('escada/elevador '+a.id+' ('+U.id+') desce mas nao ha par que sobe em '+L.id+' no mesmo x,y ('+a.x.toFixed(1)+','+a.y.toFixed(1)+')');});
-    up.forEach(b=>{if(!dn.some(a=>a.kind===b.kind&&Math.hypot(a.x-b.x,a.y-b.y)<=.8))E('escada/elevador '+b.id+' ('+L.id+') sobe mas nao ha par que desce em '+U.id+' no mesmo x,y ('+b.x.toFixed(1)+','+b.y.toFixed(1)+')');});
+    up.forEach(b=>{if(b.kind==='lift'&&U.id==='lqR')return; /* o elevador para no Deck E; o heliponto e um lance de escada acima */
+      if(!dn.some(a=>a.kind===b.kind&&Math.hypot(a.x-b.x,a.y-b.y)<=.8))E('escada/elevador '+b.id+' ('+L.id+') sobe mas nao ha par que desce em '+U.id+' no mesmo x,y ('+b.x.toFixed(1)+','+b.y.toFixed(1)+')');});
   }});
 }
 /* coluna do poco: torre (weather), wellbay (module) e wellbay inferior (cellar) no mesmo x,y */

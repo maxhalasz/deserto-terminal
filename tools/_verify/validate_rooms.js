@@ -3,7 +3,7 @@
 const fs=require('fs'),path=require('path');
 global.window=global;
 const root=path.join(__dirname,'..','..');
-['station-data.js','station-eq.js','station-eq-rooms.js'].forEach(f=>(0,eval)(fs.readFileSync(path.join(root,f),'utf8')));
+['station-data.js','station-eq.js','station-eq-rooms.js','station-eq-yard.js'].forEach(f=>(0,eval)(fs.readFileSync(path.join(root,f),'utf8')));
 const S=window.STATION,R=window.STATION_ROOMS,SYM=window.STATION_SYM,Q=window.STATION_EQ_ROOM;
 const only=process.argv.slice(2);
 const PXM=7.1,DW={door:1.3,cdoor:1.0,double:2.4,open:2.6,wide:5,gate:1.8,weld:1.4,hatch:1.0};

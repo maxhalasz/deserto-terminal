@@ -248,6 +248,7 @@ function power(S,id){const d=S.DECKS[id];if(!d)return null;
 
 /* ---------- resultado pro renderer ---------- */
 function forDeck(S,id,kind){
+  if(id==='lqR')return null; /* heliponto na cobertura do bloco: ao ar livre, sem dutos nem rede */
   const cfg=kind==='vent'?vent(S,id):kind==='power'?power(S,id):null;if(!cfg)return null;const d=S.DECKS[id];
   const res={kind,deck:id,title:cfg.title,paths:[],vent:[],units:[],risers:cfg.risers||[],lines:cfg.lines||[],hi:{},crawl:kind==='vent'&&window.StationVent?window.StationVent.deck(id):null};
   (cfg.trees||[]).forEach(t=>{const r=ventTree(d,t);if(!r)return;res.vent.push(r);if(t.src.room)res.hi[t.src.room]=1;r.pieces.forEach(b=>{if(b.room)res.hi[b.room]=1;});});

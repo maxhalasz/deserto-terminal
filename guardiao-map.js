@@ -104,17 +104,18 @@ function init(sessionRef){
   function toggleCorr(id){const c=S.corrIndex[id],ids=c&&c.g?S.DECKS[c.deck].corr.filter(x=>x.g===c.g).map(x=>x.id):[id],on=!!revCorr()[id],upd={};ids.forEach(k=>{upd['map/corr/'+k]=on?null:true;});apply(upd,(on?'ocultou ':'revelou ')+'corredor '+(c.n||c.id));}
 
   const curDesc=r=>{const d=ST.map&&ST.map.desc;return d&&typeof d[r.id]==='string'&&d[r.id].trim()?d[r.id]:(r.pub||'');};
+  let noWalk=false;const hasOvr=d=>!!(d&&d.corr&&d.corr.some(c=>c.ovr));
   function drawDecks(){
     const rr=revRooms();
     $('mpDecks').innerHTML=Object.keys(S.DECKS).map(id=>{const d=S.DECKS[id],n=d.rooms.filter(r=>rr[r.id]).length;
-      return `<button class="btn view-btn${id===deck?' is-on':''}" data-d="${id}">${esc(d.lvl)} · ${esc(d.name.replace('Living quarters · ','LQ '))} <span style="opacity:.6">${n}/${d.rooms.length}</span></button>`;}).join('');
+      return `<button class="btn view-btn${id===deck?' is-on':''}" data-d="${id}">${esc(d.lvl)} · ${esc(d.name.replace('Living quarters · ','LQ '))} <span style="opacity:.6">${n}/${d.rooms.length}</span></button>`;}).join('')+(hasOvr(S.DECKS[deck])?`<button class="btn view-btn${noWalk?' is-on':''}" data-walk="1" title="Esconde as passarelas (+52 m) que cobrem o pátio de carga (+46 m) pra alcançar as salas de baixo">▭ PASSARELAS ${noWalk?'OFF':'ON'}</button>`:'');
   }
   function camsOn(){const c=ST.cams||{},o={};Object.keys(c).forEach(k=>{if(c[k]&&c[k].on)o[k]=1;});return o;}
   function drawPlan(){
     const d=S.DECKS[deck],pin=ST.map&&ST.map.pin;
     if(PR&&PR.dragging())return;
     drawVeilBtn();
-    const st={rooms:revRooms(),corr:revCorr(),ghost:true,showArea:true,pin:pin&&pin.deck===deck?pin:null,sel,showCams:true,camsOn:camsOn(),props:PR?PR.list(deck):null,veilAll:veilAllOn()};
+    const st={noWalk:noWalk&&hasOvr(d),rooms:revRooms(),corr:revCorr(),ghost:true,showArea:true,pin:pin&&pin.deck===deck?pin:null,sel,showCams:true,camsOn:camsOn(),props:PR?PR.list(deck):null,veilAll:veilAllOn()};
     if(ventMode&&window.StationVent&&window.StationSystems){st.layer='vent';st.sys=window.StationSystems.forDeck(S,deck,'vent');st.vstate=ventState();st.vsel=null;st.pin=pin&&pin.deck===deck?pin:null;st.props=null;st.marker=GMV.marker||null;
       st.pulses=pulses().filter(q=>window.StationVent.NODES[q.id].deck===deck).map(q=>({x:window.StationVent.NODES[q.id].x,y:window.StationVent.NODES[q.id].y,id:q.id,fresh:Date.now()-q.at<12000}));}
     const p=R.plan(d,st,{W:PR&&PR.active()?PR.width():800,maxH:PR&&PR.active()?99999:560,id:'gm',key:!ventMode});lastP=p;$('mpPlan').innerHTML=p.svg;
@@ -201,7 +202,7 @@ function init(sessionRef){
   }
 
   /* ---- eventos ---- */
-  $('mpDecks').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;deck=b.dataset.d;sel=null;drawAll();});
+  $('mpDecks').addEventListener('click',e=>{if(e.target.closest('[data-walk]')){noWalk=!noWalk;drawAll();return;}const b=e.target.closest('[data-d]');if(!b)return;deck=b.dataset.d;sel=null;drawAll();});
   $('mpPlan').addEventListener('click',e=>{
     if(PR&&PR.active())return;
     const svg=$('mpPlan').querySelector('svg');if(!svg||!lastP)return;

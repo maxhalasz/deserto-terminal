@@ -12,7 +12,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:v;}catch(e){return d;}},set(k,v){try{localStorage.setItem(k,v);}catch(e){}}};
 const REDUCED=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-let theme='dark',fullMode=false,apiFull=false;
+let theme='dark',fullMode=false,apiFull=false,noWalk=false; /* noWalk: esconde as passarelas (+52) que cobrem o patio de carga (+46) */
 let ref=null,STATE={},curDeck=null,selRoom=null,notesMode='shared',showCams=false,lastLq='lqC',view=null,viewKey='',plan=null,dragMoved=false;
 let prevRev=null,lastPlanDeck='',seenNotes=null,cardKey='',typeTok=0,lastPinKey='';
 let prevProps=null,lastSig={stack:'',plan:'',notes:''},focusToken='',focusPulsed='',lastFocusAt=0,viewAnim=0,wasOnline=null,forceFit=false;
@@ -83,6 +83,7 @@ function activeDeck(){
 /* ---------- pilha isométrica: a plataforma vista de cima/diagonal, com a torre de alojamento ao lado ---------- */
 const LQ_ELEV=(S.STACK&&S.STACK.lq)||{lqE:60,lqD:56,lqC:52,lqB:48,lqA:44},PL_ELEV={weather:52,module:40,cellar:28};
 const ROOF_ELEV=(S.STACK&&S.STACK.roof)||64;
+const hasOvr=d=>!!(d&&d.corr&&d.corr.some(c=>c.ovr));
 function stackSVG(active){
   const s=1.25,PCX=166,LCX=66,TH=8,Y0=170,PM=12,WL=20;
   /* geometria do bloco, do poco e das chegadas: vem de STATION.STACK (em metros da placa) quando o mapa define; senao o padrao antigo */
@@ -132,7 +133,8 @@ function stackSVG(active){
     const e=LQ_ELEV[id],cy=yOf(e),d=S.DECKS[id],on=qu&&active===id;
     const rev=Object.keys(rr).some(k=>S.roomIndex[k]&&S.roomIndex[k].deck===id);
     let g=`<g data-deck="${id}" class="sk-dk sk-lq ${qu?'on':'lock'}${on?' sel':''}">`+slab(d,cy,LCX,LW,LH,on,qu,rev);
-    g+=`<text x="6" y="${cy+14}" class="sk-t" font-weight="700" font-size="19" style="font-family:'Barlow Condensed'">${id.slice(2)}</text><text x="6" y="${cy+25}" class="sk-d" font-size="7.5">+${e}</text>`;
+    g+=`<text x="6" y="${cy+14}" class="sk-t" font-weight="700" font-size="19" style="font-family:'Barlow Condensed'">${id==='lqR'?'H':id.slice(2)}</text><text x="6" y="${cy+25}" class="sk-d" font-size="7.5">+${e}</text>`;
+    if(id==='lqR'){const q=P(LW/2,LH/2,cy,LCX);g+=`<circle cx="${q[0]}" cy="${q[1]}" r="5.5" class="sk-ln" pointer-events="none"/><text x="${q[0]}" y="${q[1]+3}" text-anchor="middle" class="sk-t" font-size="8" font-weight="700" pointer-events="none">H</text>`;}
     if(pin&&pin.deck===id){const n=nrm(d,pin.x,pin.y,LW,LH),q=P(n[0],n[1],cy,LCX);g+=`<circle cx="${q[0]}" cy="${q[1]}" r="2.6" class="sk-pin"/><circle cx="${q[0]}" cy="${q[1]}" r="5" class="sk-pinr"/>`;}
     h+=g+'</g>';
   });
@@ -141,10 +143,7 @@ function stackSVG(active){
   const bridgeA=P(LW,0,yOf(LQ_ELEV.lqC),LCX),bridgeB=P(0,PHd,yOf(52),PCX);
   h+=`<path d="M${bridgeA[0]} ${bridgeA[1]}L${bridgeB[0]} ${bridgeB[1]}" class="sk-bridge"/>`;
   /* chegadas */
-  const rc0=yOf(ROOF_ELEV),rfp=lqc.map(q=>P(q[0],q[1],rc0,LCX)),rb=rfp.map(p=>[p[0],p[1]+5]);
-  h+=`<polygon points="${ps([rfp[3],rfp[2],[rfp[2][0],rfp[2][1]+5],[rfp[3][0],rfp[3][1]+5]])}" class="sk-s1"/><polygon points="${ps([rfp[1],rfp[2],[rfp[2][0],rfp[2][1]+5],[rfp[1][0],rfp[1][1]+5]])}" class="sk-s2"/><polygon points="${ps(rfp)}" class="sk-top"/>`;
-  const hp=P(LW/2,LH/2,rc0,LCX);
-  h+=`<circle cx="${hp[0]}" cy="${hp[1]}" r="5.5" class="sk-ln"/><text x="${hp[0]}" y="${hp[1]+3}" text-anchor="middle" class="sk-t" font-size="8" font-weight="700">H</text>`;
+  const rc0=yOf(ROOF_ELEV),hp=P(LW/2,LH/2,rc0,LCX);
   h+=`<text x="106" y="${rc0+8}" class="sk-d" font-size="7.5" letter-spacing=".08em">+${ROOF_ELEV} · HELIPORT A</text><text x="106" y="${rc0+19}" class="sk-d" font-size="7" letter-spacing=".08em">+52 · WEATHER = DECK C</text>`;
   h+=`<path d="M${hp[0]+30} ${rc0-14}L${hp[0]+7} ${hp[1]-4}" class="sk-arr"/><path d="M${hp[0]+10} ${hp[1]-10}l-5.5 5.5l7.5 1.5z" class="sk-arrf"/><text x="${hp[0]+33}" y="${rc0-10}" class="sk-l" font-size="9" font-weight="700">1</text>`;
   const cr=P(CRN[0],CRN[1],yOf(52),PCX),bt=P(CRN[0]+8,CRN[1]+6,wy,PCX);
@@ -203,10 +202,10 @@ function renderPlan(deckId){
   const pin=mapState().pin;
   const PRP=mapState().props||{},prSig=Object.keys(PRP).sort().map(k=>k+':'+PRP[k].x+','+PRP[k].y+','+PRP[k].rot+','+PRP[k].sc+','+PRP[k].sx+','+PRP[k].sy+','+(PRP[k].lbl||'')).join(';')+'|'+Object.keys(mapState().noeq||{}).sort().join()+'|v'+(mapState().veilAll?1:0)+'|'+theme+'|'+PW+'x'+PH;
   const vsig=LAYER==='vent'?[JSON.stringify(ventState()),ventSel,ventA,ventB,pulsesFor(deckId).map(p=>p.id+(p.fresh?'*':'')).join()].join('|'):'';
-  const sig=[LAYER||'',vsig,deckId,Object.keys(revRooms()).sort().join(),Object.keys(revCorr()).sort().join(),pin&&pin.deck===deckId?pin.x+','+pin.y:'',selRoom,showCams,Object.keys(camsOn()).join(),focusToken,prSig].join('|');
+  const sig=[LAYER||'',vsig,deckId,Object.keys(revRooms()).sort().join(),Object.keys(revCorr()).sort().join(),pin&&pin.deck===deckId?pin.x+','+pin.y:'',selRoom,showCams,Object.keys(camsOn()).join(),focusToken,prSig,noWalk].join('|');
   if(sig===lastSig.plan&&wrap.querySelector('svg.cur')&&!forceFit)return;
   lastSig.plan=sig;
-  const st={reduced:REDUCED,vstate:ventState(),vsel:ventSel,vA:ventA,vroute:ventRouteNow(),pulses:LAYER==='vent'?pulsesFor(deckId):null,layer:LAYER,sys:LAYER&&window.StationSystems?window.StationSystems.forDeck(S,deckId,LAYER):null,rooms:revRooms(),corr:revCorr(),pin:pin&&pin.deck===deckId?pin:null,sel:selRoom,showCams,camsOn:camsOn(),props:Object.keys(PRP).map(k=>Object.assign({id:k},PRP[k])),noeq:mapState().noeq||{},veilAll:!!mapState().veilAll};
+  const st={noWalk:noWalk&&hasOvr(d),reduced:REDUCED,vstate:ventState(),vsel:ventSel,vA:ventA,vroute:ventRouteNow(),pulses:LAYER==='vent'?pulsesFor(deckId):null,layer:LAYER,sys:LAYER&&window.StationSystems?window.StationSystems.forDeck(S,deckId,LAYER):null,rooms:revRooms(),corr:revCorr(),pin:pin&&pin.deck===deckId?pin:null,sel:selRoom,showCams,camsOn:camsOn(),props:Object.keys(PRP).map(k=>Object.assign({id:k},PRP[k])),noeq:mapState().noeq||{},veilAll:!!mapState().veilAll};
   const oy0=plan?plan.oy:null;
   plan=R.plan(d,st,{W:Math.round(d.bbox[2]*7+84),maxH:99999,id:'pl',key:false});
   if(view&&oy0!==null&&lastPlanDeck===deckId)view.y+=plan.oy-oy0; /* trocar de camada desloca a planta dentro do SVG: o zoom do jogador fica no mesmo lugar */
@@ -338,6 +337,7 @@ function renderAll(){
   $('btnCctv').className='btn'+(showCams?' on':'');
   $('btnLyStruct').className=LAYER?'btn':'on';$('btnLyPower').className='btn'+(LAYER==='power'?' on':'');$('btnLyVent').className='btn'+(LAYER==='vent'?' on':'');
   $('btnPin').classList.toggle('hid',!pn);
+  {const ov=hasOvr(S.DECKS[shown]);$('btnWalk').classList.toggle('hid',!ov);$('btnWalk').classList.toggle('act',ov&&noWalk);$('btnWalk').innerHTML=ov&&noWalk?'▭ WALKWAYS <b>OFF</b>':'▭ WALKWAYS <b>ON</b>';}
   const tk=tickerList();$('ticker').style.display=tk.length?'':'none';
   $('ticker').innerHTML=tk.length?'<b>▲ WARNING</b>'+tk.map(t=>`<span>${esc(t)}</span>`).join(''):'';
   renderNotes();renderCameras();
@@ -374,7 +374,7 @@ const TICKER_DEF=['COMM SYNC +7d','MOONPOOL LEVEL HIGH'];
 /* faixa de aviso: sem registro = padrao; 'off' ou vazio = escondida; o Guardiao edita em station/ticker */
 function tickerList(){const t=STATE.ticker;if(t==='off')return [];if(t&&typeof t==='object')return Object.values(t).filter(x=>typeof x==='string'&&x.trim());return TICKER_DEF;}
 /* ---------- tema, tela cheia, pino e navegacao por nivel ---------- */
-const ELEV_ORDER=['lqE','lqD','weather','lqC','lqB','lqA','module','cellar']; // do mais alto ao mais baixo
+const ELEV_ORDER=['lqR','lqE','lqD','weather','lqC','lqB','lqA','module','cellar']; // do mais alto ao mais baixo
 const shownDeckId=()=>forcedLevel()?activeDeck():curDeck;
 function applyTheme(m){theme=m==='light'?'light':'dark';document.documentElement.setAttribute('data-theme',theme);R.setTheme(theme);LS.set('deserto:theme',theme);
   const l=$('themeLbl');if(l)l.textContent=theme==='dark'?'LIGHT':'DARK';lastSig.stack='';lastSig.plan='';if(ref)renderAll();}
@@ -386,6 +386,7 @@ function stepDeck(dir){
   if(forcedLevel())return;const cur=shownDeckId();let i=ELEV_ORDER.indexOf(cur);if(i<0)return;let j=i+dir;
   while(j>=0&&j<ELEV_ORDER.length&&!isUnlocked(levelOfDeck(ELEV_ORDER[j])))j+=dir;
   if(j<0||j>=ELEV_ORDER.length)return;curDeck=ELEV_ORDER[j];selRoom=null;forceFit=true;renderAll();}
+function toggleWalk(){if(!hasOvr(S.DECKS[shownDeckId()]))return;noWalk=!noWalk;lastSig.plan='';renderAll();}
 function goPin(){
   const pin=mapState().pin;if(!pin)return;const lvl=levelOfDeck(pin.deck);
   if(!isUnlocked(lvl)||(forcedLevel()&&forcedLevel()!==lvl))return;
@@ -409,6 +410,7 @@ function start(sessionRef){
     const key=e.key.length===1?e.key.toLowerCase():e.key;let used=true;
     if(key==='f'){setFull(!fullMode);e.preventDefault();return;}
     if(key==='h'){goPin();e.preventDefault();return;}
+    if(key==='w'){toggleWalk();e.preventDefault();return;}
     if(key==='z'){zoomToRoom();e.preventDefault();return;}
     if(key==='t'){applyTheme(theme==='dark'?'light':'dark');e.preventDefault();return;}
     if(key==='Escape'){if(LAYER==='vent'&&(ventSel||ventA)){ventSel=null;ventA=null;ventB=null;const dk=shownDeckId();renderPlan(dk);renderCard(dk);}else if(selRoom){selRoom=null;const dk=shownDeckId();renderPlan(dk);renderRecord(dk);renderCard(dk);}else if(fullMode)setFull(false);e.preventDefault();return;}
@@ -454,7 +456,7 @@ function start(sessionRef){
   pw.addEventListener('wheel',e=>{e.preventDefault();const b=pw.getBoundingClientRect(),k=PW/b.width;zoomAt(e.deltaY<0?1.18:1/1.18,(e.clientX-b.left)*k,(e.clientY-b.top)*k);},{passive:false});
   const refit=()=>{forceFit=true;renderPlan(shownDeck());};
   pw.addEventListener('dblclick',e=>{const r=e.target.closest('[data-room]');if(r&&revRooms()[r.dataset.room]){selRoom=r.dataset.room;const dk=shownDeckId();renderPlan(dk);renderRecord(dk);renderCard(dk);zoomToRoom();}else refit();});$('zFit').addEventListener('click',refit);
-  $('zRoom').addEventListener('click',zoomToRoom);$('btnPin').addEventListener('click',goPin);$('btnFull').addEventListener('click',()=>setFull(!fullMode));$('btnTheme').addEventListener('click',()=>applyTheme(theme==='dark'?'light':'dark'));
+  $('zRoom').addEventListener('click',zoomToRoom);$('btnPin').addEventListener('click',goPin);$('btnWalk').addEventListener('click',toggleWalk);$('btnFull').addEventListener('click',()=>setFull(!fullMode));$('btnTheme').addEventListener('click',()=>applyTheme(theme==='dark'?'light':'dark'));
   $('zIn').addEventListener('click',()=>zoomAt(1.4,PW/2,PH/2));$('zOut').addEventListener('click',()=>zoomAt(1/1.4,PW/2,PH/2));
   $('btnCctv').addEventListener('click',()=>{showCams=!showCams;renderAll();});
   $('btnLyStruct').addEventListener('click',()=>{LAYER=null;renderAll();});$('btnLyPower').addEventListener('click',()=>{LAYER=LAYER==='power'?null:'power';renderAll();});$('btnLyVent').addEventListener('click',()=>{LAYER=LAYER==='vent'?null:'vent';renderAll();});

@@ -7,7 +7,7 @@
 const fs=require('fs'),path=require('path');
 global.window=global;
 const root=path.join(__dirname,'..','..');
-['station-data.js','station-eq.js','station-eq-rooms.js'].forEach(f=>(0,eval)(fs.readFileSync(path.join(root,f),'utf8')));
+['station-data.js','station-eq.js','station-eq-rooms.js','station-eq-yard.js'].forEach(f=>(0,eval)(fs.readFileSync(path.join(root,f),'utf8')));
 const S=window.STATION,R=window.STATION_ROOMS,SYM=window.STATION_SYM,Q=window.STATION_EQ_ROOM,EQ=window.STATION_EQ;
 const args=process.argv.slice(2),ALL=args.includes('--all'),CAB=args.includes('--cabins'),NOM=args.includes('--nome'),SOFT=args.includes('--soft'),only=args.filter(a=>!a.startsWith('--'));
 const PXM=7.1,WE=.25,DW={door:1.3,cdoor:1.0,double:2.4,open:2.6,wide:5,gate:1.8,weld:1.4,hatch:1.0};
@@ -104,6 +104,8 @@ function overlays(r,deck){
     const P=(a,b2,c,d)=>segs.push({a:L([a,b2]),b:L([c,d]),own:'escada '+(sx.lbl||''),ord:100,ov:1});
     P(bx,by,bx+sx.w,by);P(bx+sx.w,by,bx+sx.w,by+sx.h);P(bx+sx.w,by+sx.h,bx,by+sx.h);P(bx,by+sx.h,bx,by);
     if(sx.k==='lift'){P(bx,by,bx+sx.w,by+sx.h);P(bx+sx.w,by,bx,by+sx.h);}else for(let i=1;i<9;i++)P(bx,by+i*sx.h/9,bx+sx.w,by+i*sx.h/9);});
+  /* sala do nivel baixo (lv:'lo'): extintor, botoeira e rota pertencem as passarelas de cima, que o botao WALKWAYS esconde e cujo piso cobre o que ha por baixo */
+  if(r.lv==='lo')return {segs,boxes};
   (deck.fireDoors||[]).forEach(f=>{if(!hit(f.x-.2,f.y-1.2,.4,2.4))return;boxes.push({b:[f.x-.2-x0,f.y-1.2-y0,.4,2.4],own:'FD '+f.id});segs.push({a:L([f.x,f.y-1.2]),b:L([f.x,f.y+1.2]),own:'FD '+f.id,ord:100,ov:1});});
   (deck.fire||[]).forEach(([x,y])=>{if(!hit(x-.45,y-.45,.9,.9))return;boxes.push({b:[x-.45-x0,y-.45-y0,.9,.9],own:'extintor'});});
   (deck.mcp||[]).forEach(([x,y])=>{if(!hit(x-.5,y-.5,1,1))return;boxes.push({b:[x-.5-x0,y-.5-y0,1,1],own:'botoeira'});});

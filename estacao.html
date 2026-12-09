@@ -6,7 +6,7 @@
 <title>KELVARA // PLATFORM SYSTEMS</title>
 <link rel="stylesheet" href="tools/vendor/fonts.css">
 <link rel="stylesheet" href="tools/vendor/fonts-docs.css">
-<link rel="stylesheet" href="station.css?v=v1">
+<link rel="stylesheet" href="station.css?v=r13">
 </head>
 <body>
 <div id="scene">
@@ -57,7 +57,7 @@
               <div style="display:flex;gap:10px;align-items:center">
                 <div class="tg"><span class="on" id="btnLyStruct">STRUCTURE</span><span class="btn" id="btnLyPower">POWER</span><span class="btn" id="btnLyVent">VENT</span><span class="btn" id="btnCctv">CCTV</span></div>
                 <div class="tg"><span class="btn" id="zOut">−</span><span class="btn" id="zFit">FIT</span><span class="btn" id="zIn">+</span><span class="btn" id="zRoom" title="Zoom na sala selecionada (Z)">ROOM</span></div>
-                <div class="tg"><span class="btn hid" id="btnPin" title="Leva a vista até o pino VOCÊ ESTÁ AQUI (H)">⌖ YOU ARE HERE</span><span class="btn" id="btnFull" title="Mapa em tela cheia (F). Setas ↑ ↓ trocam de nível">⛶ FULL</span></div>
+                <div class="tg tg3"><span class="btn hid" id="btnWalk" title="Esconde ou mostra as passarelas (+52 m) que passam por cima do pátio de carga (+46 m). Tecla W">▭ WALKWAYS</span><span class="btn hid" id="btnPin" title="Leva a vista até o pino VOCÊ ESTÁ AQUI (H)">⌖ YOU ARE HERE</span><span class="btn" id="btnFull" title="Mapa em tela cheia (F). Setas ↑ ↓ trocam de nível">⛶ FULL</span></div>
               </div>
               <div id="topinfo" style="font-size:10px;letter-spacing:.2em;color:var(--ink-dim)"></div>
             </div>
@@ -102,10 +102,10 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="station-data.js?v=p2"></script>
-<script src="station-eq.js?v=p2"></script><script src="station-eq-rooms.js?v=p3"></script><script src="station-vent.js?v=v1"></script><script src="station-systems.js?v=v1"></script>
-<script src="station-render.js?v=v3"></script>
-<script src="station-app.js?v=v1"></script>
+<script src="station-data.js?v=r13"></script>
+<script src="station-eq.js?v=p2"></script><script src="station-eq-rooms.js?v=r13"></script><script src="station-eq-yard.js?v=r13"></script><script src="station-vent.js?v=v1"></script><script src="station-systems.js?v=r13"></script>
+<script src="station-render.js?v=r13"></script>
+<script src="station-app.js?v=r13"></script>
 <script>
 var _unsubAuth = firebase.auth().onAuthStateChanged(function(_authUser){
   if(!_authUser) return;

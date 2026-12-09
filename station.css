@@ -259,6 +259,8 @@ html[data-theme="light"] .tick b{color:#fff}
 /* ----- botoes novos da barra do mapa ----- */
 #btnPin{color:var(--live);border-color:var(--live)}#btnPin:hover{background:var(--live);color:var(--livetext)}
 #btnFull{letter-spacing:.14em}
+#btnWalk b{font-weight:600;margin-left:3px}
+.tg3 span{padding:7px 9px;letter-spacing:.12em;white-space:nowrap}
 .hint2{font-size:9px;letter-spacing:.14em;color:var(--ink-dim);margin-left:12px}
 
 /* ----- corte vertical (pilha) ----- */

@@ -1,7 +1,7 @@
 <!doctype html><html><head><meta charset="utf-8"><title>folha de salas</title>
 <link rel="stylesheet" href="../vendor/fonts.css"><link rel="stylesheet" href="../vendor/fonts-docs.css">
 <style>body{margin:0;background:#e4e1d4;font:11px monospace;color:#222}.c{display:inline-block;margin:6px;vertical-align:top;background:#fff;border:1px solid #999}.c b{display:block;padding:2px 6px;background:#222;color:#eee}svg{display:block}</style></head><body>
-<script src="../../station-data.js"></script><script src="../../station-eq.js"></script><script src="../../station-eq-rooms.js"></script>
+<script src="../../station-data.js"></script><script src="../../station-eq.js"></script><script src="../../station-eq-rooms.js"></script><script src="../../station-eq-yard.js?v=y1"></script>
 <script src="../../station-vent.js"></script><script src="../../station-systems.js"></script><script src="../../station-render.js"></script>
 <script>
 /* Folha de zoom por sala (uso so em teste, servido por serve.py na raiz do repo):
@@ -12,7 +12,7 @@ const ids=(q.get('ids')||'').split(',').filter(Boolean),PX=+q.get('px')||7.1,Z=+
 const rooms={},corr={};Object.keys(S.roomIndex).forEach(k=>rooms[k]={at:1});Object.keys(S.corrIndex).forEach(k=>corr[k]=true);
 const cache={};
 function plan(deck){if(cache[deck.id])return cache[deck.id];const bb=deck.bbox,W=Math.round(bb[2]*PX+84);
-  return cache[deck.id]=R.plan(deck,{rooms:rooms,corr:corr,ghost:false,showArea:false,showCams:false},{W:W,maxH:99999,maxPx:PX+2,id:'sh'+deck.id,key:false});}
+  return cache[deck.id]=R.plan(deck,{rooms:rooms,corr:corr,ghost:false,noWalk:q.get('nowalk')==='1',showArea:false,showCams:false},{W:W,maxH:99999,maxPx:PX+2,id:'sh'+deck.id,key:false});}
 if(q.get('deck')){const d=S.DECKS[q.get('deck')],p=plan(d),k=p.px,c=(q.get('clip')||'').split(',').map(Number);let x=0,y=0,w=p.w,h=p.h;
   if(c.length===4){x=p.ox+c[0]*k;y=p.oy+c[1]*k;w=c[2]*k;h=c[3]*k;}
   const svg=p.svg.replace(/width="\d+" height="\d+" viewBox="[^"]*"/,'width="'+Math.round(w*Z)+'" height="'+Math.round(h*Z)+'" viewBox="'+x.toFixed(1)+' '+y.toFixed(1)+' '+w.toFixed(1)+' '+h.toFixed(1)+'"');

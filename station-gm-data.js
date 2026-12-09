@@ -384,9 +384,11 @@ window.STATION_GM={text:{
  "wd3": {
   "p": 1,
   "b": [
-   "Contêiner empilhado em dois níveis",
-   "Gancho de guindaste balançando sozinho",
-   "O ponto mais ventoso da plataforma"
+   "Contêineres em blocos de dois e três de altura, becos de um metro entre eles",
+   "Cruzamento aberto no meio, sob o guindaste, sem nada pra se esconder atrás",
+   "Contêiner de porta aberta em todos os quadrantes, e o canto sudeste sem poste de luz",
+   "Passarelas a +52 por cima: quem anda lá em cima vê o pátio, quem está embaixo só vê as vigas",
+   "Gancho de guindaste balançando sozinho"
   ]
  },
  "wd5": {
@@ -1182,6 +1184,110 @@ window.STATION_GM={text:{
    "Escada longa de quatro metros de altura descendo pro module deck",
    "Corrimão frio",
    "Luz do deck de baixo no fim"
+  ]
+ },
+ "wd_bsk": {
+  "p": 0,
+  "b": [
+   "Cestas de carga com a rede aberta",
+   "Paletes e sacos encostados nas cestas",
+   "Marca amarela no piso onde o guindaste pousa"
+  ]
+ },
+ "wd_tub": {
+  "p": 0,
+  "b": [
+   "Tubos em berço, empilhados em três camadas",
+   "Dois carretéis de cabo no fim da fileira",
+   "Vento seco passando entre as pilhas"
+  ]
+ },
+ "wd_nrow": {
+  "p": 0,
+  "b": [
+   "Contêineres de refrigeração e de ferramentas",
+   "Gerador portátil no fim da fileira",
+   "Cabine portátil com janela e degrau de aço"
+  ]
+ },
+ "wd_chem": {
+  "p": 0,
+  "b": [
+   "Bacias de contenção com tambor e IBC",
+   "Tanque de produto químico com válvula no topo",
+   "Lava-olhos de emergência ao lado das bacias"
+  ]
+ },
+ "wd_gas": {
+  "p": 0,
+  "b": [
+   "Duas fileiras de cilindros presos por corrente",
+   "Tampa e etiqueta de cor em cada um",
+   "Cerca de tubo na frente, na altura do peito"
+  ]
+ },
+ "wd_exh": {
+  "p": 0,
+  "b": [
+   "Três chaminés de exaustão com grade no topo",
+   "Vaso silenciador entre as chaminés e o deck",
+   "Zumbido baixo e constante"
+  ]
+ },
+ "wd_sup1": {
+  "p": 0,
+  "b": [
+   "Treliça pesada subindo do deck até a base da torre",
+   "Chapas de apoio parafusadas nas pontas",
+   "Vão estreito, passa um corpo de lado"
+  ]
+ },
+ "wd_sup2": {
+  "p": 0,
+  "b": [
+   "Treliça pesada subindo do deck até a base da torre",
+   "Chapas de apoio parafusadas nas pontas",
+   "Vão estreito, passa um corpo de lado"
+  ]
+ },
+ "lr_hd": {
+  "p": 1,
+  "b": [
+   "Círculo de pouso pintado, o H branco gasto nas bordas",
+   "Luzes de perímetro, uma apagada",
+   "Rede de segurança em volta e três canhões de espuma"
+  ]
+ },
+ "lr_ant": {
+  "p": 0,
+  "b": [
+   "Duas torres de antena treliçadas e uma parabólica",
+   "Caixa de rádio com cabo grosso descendo pelo bloco",
+   "Abraçadeira solta batendo no mastro"
+  ]
+ },
+ "lr_wait": {
+  "p": 0,
+  "b": [
+   "Três bancos de aço e quadro de coletes",
+   "Armários de equipamento de voo",
+   "Extintor com lacre inteiro"
+  ]
+ },
+ "lr_foam": {
+  "p": 0,
+  "b": [
+   "Tanque de espuma e bomba de partida",
+   "Mangueira enrolada no suporte",
+   "Válvula marcada em vermelho"
+  ]
+ },
+ "lr_st": {
+  "p": 0,
+  "b": [
+   "Escada de quatro metros descendo pro Deck E",
+   "Corrimão frio",
+   "Vento fechando a porta lá embaixo"
   ]
  }
 }};

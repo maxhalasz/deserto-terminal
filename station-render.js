@@ -72,6 +72,9 @@ function plan(deck,st,o){
   const STRUCT={stair:1,lift:1,moonpool:1,shaft:1,jetty:1,tower:1,hatch:1,vest:1};
   const showR=r=>st.rooms&&st.rooms[r.id]?'f':(st.ghost?'g':null);
   const showC=c=>st.corr&&st.corr[c.id]?'f':(st.ghost?'g':null);
+  /* passarelas (+52) que passam POR CIMA do nivel baixo (+46): o botao WALKWAYS esconde so estas (ficam so o contorno) */
+  const hidW=c=>!!st.noWalk&&!!c.ovr;
+  const ptHid=(x,y)=>deck.corr.some(c=>hidW(c)&&inR(c.r,x,y,.2));
   const fullRects=[];deck.rooms.forEach(r=>{if(showR(r)==='f')fullRects.push(r.r);});deck.corr.forEach(c=>{if(showC(c)==='f')fullRects.push(c.r);});
   const anyRects=fullRects.slice();deck.rooms.forEach(r=>{if(showR(r)==='g')anyRects.push(r.r);});deck.corr.forEach(c=>{if(showC(c)==='g')anyRects.push(c.r);});
   const nearFull=r=>fullRects.some(q=>touchR(q,r));
@@ -271,19 +274,22 @@ function plan(deck,st,o){
 
   /* camadas: ghost (so GM) e full */
   const layer=mode=>{
-    const rooms=deck.rooms.filter(r=>showR(r)===mode),corrs=deck.corr.filter(c=>showC(c)===mode);
+    const rooms0=deck.rooms.filter(r=>showR(r)===mode),corrs0=deck.corr.filter(c=>showC(c)===mode&&!hidW(c));
+    let lab='';
+    /* duas passadas: o nivel baixo (lv:'lo', patio de carga a +46) vai primeiro e as passarelas e salas do nivel alto ficam por cima */
+    const pass=(rooms,corrs,first)=>{
     let s='';
     // paredes dos corredores
     corrs.forEach(c=>s+=rect(c.r,c.open?.14:WE,T.wall));
     // vazios estruturais (poche solido)
-    (deck.voids||[]).forEach((v,i)=>{const vis=mode==='f'?nearFull(v):(st.ghost&&nearAny(v)&&!nearFull(v));if(vis){s+=rect(v,WE,T.wall)+rect(v,-WE,T.deck)+frame(v,6);}});
+    if(first)(deck.voids||[]).forEach((v,i)=>{const vis=mode==='f'?nearFull(v):(st.ghost&&nearAny(v)&&!nearFull(v));if(vis){s+=rect(v,WE,T.wall)+rect(v,-WE,T.deck)+frame(v,6);}});
     // contorno do bloco de alojamento (estrutura do bloco que atravessa/pousa neste deck)
-    (deck.blocks||[]).forEach(b=>{const vis=mode==='f'?nearFull(b.r):(st.ghost&&nearAny(b.r)&&!nearFull(b.r));if(vis){if(b.open){s+=rect(b.r,0,'none',`stroke="${T.wall}" stroke-width="1.8" stroke-dasharray="10 5" pointer-events="none"`);}else{/* predio fechado: parede grossa, cobertura com platibanda e juntas de telhado, no traco das salas */
+    if(first)(deck.blocks||[]).forEach(b=>{const vis=mode==='f'?nearFull(b.r):(st.ghost&&nearAny(b.r)&&!nearFull(b.r));if(vis){if(b.open){s+=rect(b.r,0,'none',`stroke="${T.wall}" stroke-width="1.8" stroke-dasharray="10 5" pointer-events="none"`);}else{/* predio fechado: parede grossa, cobertura com platibanda e juntas de telhado, no traco das salas */
       const bw=.34,[bx,by,bW,bH]=b.r;s+=rect(b.r,bw,T.wall)+rect(b.r,-bw,T.room)+rect([bx+1.1,by+1.1,bW-2.2,bH-2.2],0,'none',`stroke="${T.sub}" stroke-width=".8" pointer-events="none"`);
       for(let yy=by+2.5;yy<by+bH-1.2;yy+=2.4)s+=`<path d="M${f1(X(bx+1.1))} ${f1(Y(yy))}H${f1(X(bx+bW-1.1))}" stroke="${T.grid}" stroke-width=".6" pointer-events="none"/>`;
       (b.d||[]).forEach(d=>{s+=door(b,d);});}}});
     // firewall
-    (deck.firewall||[]).forEach(f=>{const vis=mode==='f'?nearFull(f):(st.ghost&&nearAny(f)&&!nearFull(f));if(vis)s+=rect(f,0,`url(#${id}h)`,`stroke="${T.wall}" stroke-width="1"`);});
+    if(first)(deck.firewall||[]).forEach(f=>{const vis=mode==='f'?nearFull(f):(st.ghost&&nearAny(f)&&!nearFull(f));if(vis)s+=rect(f,0,`url(#${id}h)`,`stroke="${T.wall}" stroke-width="1"`);});
     // pisos dos corredores
     corrs.forEach(c=>{s+=rect(c.r,0,T.corr,`data-corr="${c.id}"${c.g?` data-grp="${c.g}"`:''}`)+rect(c.r,0,`url(#${id}g)`,'pointer-events="none"');});
     // calha de cabos
@@ -305,8 +311,8 @@ function plan(deck,st,o){
     if(mode==='f')rooms.forEach(r=>{const eq=(window.STATION_EQ_ROOM&&window.STATION_EQ_ROOM[r.id])||window.STATION_EQ[r.eq];if(!eq||(st.showEq===false&&!STRUCT[r.eq])||(st.noeq&&st.noeq[r.id])||veiled(r))return;const a=api(r);try{eq(r,a.api,r.r[2],r.r[3]);}catch(e){console.warn('equipamento',r.id,e);}if(eq.noclip){s+=`<g data-eq="${r.id}" pointer-events="none">${a.get()}</g>`;return;}const kid=`${id}k${r.id}`;s+=`<clipPath id="${kid}"><path clip-rule="evenodd" d="${clipPath(r)}"/></clipPath><g data-eq="${r.id}" pointer-events="none" clip-path="url(#${kid})">${a.get()}</g>`;});
     rooms.forEach(r=>{s+=columns(r);});
     // etiquetas (desenhadas depois de tudo, ver LAB)
-    let lab='';rooms.forEach(r=>{lab+=label(r,mode);});
-    (deck.blocks||[]).forEach(b=>{if(!b.n)return;const vis=mode==='f'?nearFull(b.r):(st.ghost&&nearAny(b.r)&&!nearFull(b.r));if(!vis)return;if(b.open){lab+=`<g pointer-events="none"><rect x="${f1(X(b.r[0])+6)}" y="${f1(Y(b.r[1])-6)}" width="${f1(b.n.length*5.6+8)}" height="11" fill="${T.paper}"/><text x="${f1(X(b.r[0])+10)}" y="${f1(Y(b.r[1])+2.6)}" font-family="Barlow Condensed" font-weight="700" font-size="9" fill="${T.label}" letter-spacing=".1em" style="text-transform:uppercase">${esc(b.n)}</text></g>`;return;}
+    rooms.forEach(r=>{lab+=label(r,mode);});
+    if(first)(deck.blocks||[]).forEach(b=>{if(!b.n)return;const vis=mode==='f'?nearFull(b.r):(st.ghost&&nearAny(b.r)&&!nearFull(b.r));if(!vis)return;if(b.open){lab+=`<g pointer-events="none"><rect x="${f1(X(b.r[0])+6)}" y="${f1(Y(b.r[1])-6)}" width="${f1(b.n.length*5.6+8)}" height="11" fill="${T.paper}"/><text x="${f1(X(b.r[0])+10)}" y="${f1(Y(b.r[1])+2.6)}" font-family="Barlow Condensed" font-weight="700" font-size="9" fill="${T.label}" letter-spacing=".1em" style="text-transform:uppercase">${esc(b.n)}</text></g>`;return;}
       const cx=X(b.r[0]+b.r[2]/2),cy=Y(b.r[1]+b.r[3]/2),wpx=P(b.r[2]),fs=Math.max(8,Math.min(15,wpx/(b.n.length*.62)));
       lab+=`<g pointer-events="none"><text x="${f1(cx)}" y="${f1(cy)}" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="${f1(fs)}" fill="${T.label}" letter-spacing=".1em" style="text-transform:uppercase" paint-order="stroke" stroke="${T.room}" stroke-width="4" stroke-linejoin="round">${esc(b.n)}</text>${b.sub?`<text x="${f1(cx)}" y="${f1(cy+fs*.95)}" text-anchor="middle" font-family="IBM Plex Mono" font-size="6.6" fill="${T.sub}" letter-spacing=".1em" paint-order="stroke" stroke="${T.room}" stroke-width="3">${esc(b.sub)}</text>`:''}</g>`;});
     // codigos de corredor
@@ -318,6 +324,12 @@ function plan(deck,st,o){
         const ok=pos.find(p=>{const b=bx(p[0],p[1]);return !routeHit(b[0],b[1],b[2],b[3]);});if(ok)[cx,cy]=ok;
         if(!ok){lateLab[c.id||c.n]=`<text x="${f1(cx)}" y="${f1(cy+2.6)}" text-anchor="middle" font-family="IBM Plex Mono" font-size="7" fill="${T.sub}" letter-spacing=".22em" ${hz?'':`transform="rotate(-90 ${f1(cx)} ${f1(cy)})"`} paint-order="stroke" stroke="${T.corr}" stroke-width="5" stroke-linejoin="round" pointer-events="none">${esc(c.n)}</text>`;return;}}
       lab+=`<text x="${f1(cx)}" y="${f1(cy+2.6)}" text-anchor="middle" font-family="IBM Plex Mono" font-size="7" fill="${T.sub}" letter-spacing=".22em" ${hz?'':`transform="rotate(-90 ${f1(cx)} ${f1(cy)})"`} pointer-events="none">${esc(c.n)}</text>`;});
+    return s;};
+    const lo=rooms0.filter(r=>r.lv==='lo'),up=rooms0.filter(r=>r.lv!=='lo');
+    let s=lo.length?pass(lo,[],false):'';
+    s+=pass(up,corrs0,true);
+    /* passarela escondida: fica so o contorno tracejado, pra nao perder a orientacao */
+    if(mode==='f')deck.corr.forEach(c=>{if(showC(c)==='f'&&hidW(c))s+=rect(c.r,0,'none',`stroke="${T.sub}" stroke-width=".9" stroke-dasharray="3 5" opacity=".55" pointer-events="none"`);});
     LAB[mode]=lab;return s;
   };
   function api(r){const [rx,ry,rw,rh]=r.r,sealed=r.st==='sealed';let o_='';
@@ -487,10 +499,10 @@ function plan(deck,st,o){
       if(b1)[lx,ly,anc]=b1.c;}
     h+=`<g pointer-events="none"><rect x="${f1(x0)}" y="${f1(y0)}" width="${f1(w)}" height="${f1(hh)}" fill="${T.room}" stroke="${T.wall}" stroke-width="1.3"/>${Array.from({length:8},(_,i)=>`<line x1="${f1(x0)}" y1="${f1(y0+(i+1)*hh/9)}" x2="${f1(x0+w)}" y2="${f1(y0+(i+1)*hh/9)}" stroke="${T.wall}" stroke-width=".7"/>`).join('')}<path d="M${f1(x0+w/2)} ${f1(y0+hh-3)}V${f1(y0+4)}M${f1(x0+w/2-2.6)} ${f1(y0+7.4)}L${f1(x0+w/2)} ${f1(y0+3.6)}L${f1(x0+w/2+2.6)} ${f1(y0+7.4)}" stroke="${T.route}" stroke-width="1.3" fill="none"/></g>`;slab+=`<text x="${f1(lx)}" y="${f1(ly)}" text-anchor="${anc}" font-family="IBM Plex Mono" font-size="6.6" fill="${T.label}" paint-order="stroke" stroke="${T.corr}" stroke-width="2.4" pointer-events="none">${ltxt}</text>`;});
   /* extintores e botoeiras */
-  (deck.fire||[]).forEach(([x,y])=>{if(st.ghost?!ptAny(x,y):!ptFull(x,y))return;h+=`<rect x="${f1(X(x)-3.2)}" y="${f1(Y(y)-3.2)}" width="6.4" height="6.4" fill="${T.fire}" stroke="${T.wall}" stroke-width=".6" pointer-events="none"/>`;});
-  (deck.mcp||[]).forEach(([x,y])=>{if(st.ghost?!ptAny(x,y):!ptFull(x,y))return;h+=`<g pointer-events="none"><circle cx="${f1(X(x))}" cy="${f1(Y(y))}" r="3.3" fill="${T.fire}" stroke="${T.wall}" stroke-width=".6"/><circle cx="${f1(X(x))}" cy="${f1(Y(y))}" r="1.1" fill="${T.room}"/></g>`;});
+  (deck.fire||[]).forEach(([x,y])=>{if(ptHid(x,y)||(st.ghost?!ptAny(x,y):!ptFull(x,y)))return;h+=`<rect x="${f1(X(x)-3.2)}" y="${f1(Y(y)-3.2)}" width="6.4" height="6.4" fill="${T.fire}" stroke="${T.wall}" stroke-width=".6" pointer-events="none"/>`;});
+  (deck.mcp||[]).forEach(([x,y])=>{if(ptHid(x,y)||(st.ghost?!ptAny(x,y):!ptFull(x,y)))return;h+=`<g pointer-events="none"><circle cx="${f1(X(x))}" cy="${f1(Y(y))}" r="3.3" fill="${T.fire}" stroke="${T.wall}" stroke-width=".6"/><circle cx="${f1(X(x))}" cy="${f1(Y(y))}" r="1.1" fill="${T.room}"/></g>`;});
   /* rotas de fuga */
-  (deck.esc||[]).forEach(e=>{if(!e.need.every(n=>st.corr&&st.corr[n]||st.ghost))return;
+  (deck.esc||[]).forEach(e=>{if(!e.need.every(n=>st.corr&&st.corr[n]||st.ghost))return;if(e.need.some(n=>deck.corr.some(c=>c.id===n&&hidW(c))))return;
     const d=e.pts.map((p,i)=>(i?'L':'M')+f1(X(p[0]))+' '+f1(Y(p[1]))).join('');
     h+=`<path d="${d}" fill="none" stroke="${T.route}" stroke-width="${e.k==='p'?2.6:2}" ${e.k==='s'?'stroke-dasharray="7 5"':''} stroke-linejoin="round" marker-end="url(#${id}m)" opacity="${e.k==='p'?1:.85}" pointer-events="none"/>`;});
   h+=slab+Object.values(lateLab).join('');
