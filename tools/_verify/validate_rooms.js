@@ -13,9 +13,10 @@ function labelBox(r){
   const [,,w,h]=r.r,parts=r.n.split(' · '),code=/^M\d+$/.test(parts[0])?parts[0]:'',name=code?parts.slice(1).join(' · '):r.n;
   const wpx=w*PXM;let fz=Math.max(7,Math.min(10.5,wpx/(name.length*.6))),lines=[name];
   const lpm=Q[r.id]&&Q[r.id].lp,nl=lpm&&lpm[2];
-  if(nl===2||(nl!==1&&name.length*.54*fz>wpx*.95)){const alt=name.split(' · ').length>1?name.split(' · '):name.split(' ');if(alt.length>1){const m=Math.ceil(alt.length/2);lines=[alt.slice(0,m).join(' '),alt.slice(m).join(' ')];}
+  if(nl===2||(nl!==1&&name.length*.54*fz>wpx*.95)){const alt=name.split(' · ').length>1?name.split(' · '):name.split(' ');if(alt.length>1){const m=lpm&&lpm[3]?lpm[3]:Math.ceil(alt.length/2);lines=[alt.slice(0,m).join(' '),alt.slice(m).join(' ')];}
     fz=Math.max(6.6,Math.min(fz*1.2,10.5,wpx/(Math.max(...lines.map(l=>l.length))*.6)));}
   if(nl===1)fz=Math.max(6.6,Math.min(fz,wpx*.95/(name.length*.54)));
+  {const mxl=Math.max(...lines.map(l=>l.length)),lim=wpx-4;if(mxl*.52*fz>lim)fz=Math.max(5.4,lim/(mxl*.52));}
   const n=lines.length,tw=Math.max(...lines.map(l=>l.length))*.52*fz/PXM,th=(n*(fz+1.6)+(code?7:0))/PXM-.15;
   const lp=Q[r.id]&&Q[r.id].lp,pos=lp?'m':r.lp||(r.eq==='cabins'||w*h<260?'c':'br');
   if(pos==='br')return [w-6/PXM-tw,h-(12+(n-1)*(fz+1.6))/PXM-.72*fz/PXM,tw,th];

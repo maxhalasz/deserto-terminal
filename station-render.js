@@ -311,7 +311,13 @@ function plan(deck,st,o){
       lab+=`<g pointer-events="none"><text x="${f1(cx)}" y="${f1(cy)}" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="${f1(fs)}" fill="${T.label}" letter-spacing=".1em" style="text-transform:uppercase" paint-order="stroke" stroke="${T.room}" stroke-width="4" stroke-linejoin="round">${esc(b.n)}</text>${b.sub?`<text x="${f1(cx)}" y="${f1(cy+fs*.95)}" text-anchor="middle" font-family="IBM Plex Mono" font-size="6.6" fill="${T.sub}" letter-spacing=".1em" paint-order="stroke" stroke="${T.room}" stroke-width="3">${esc(b.sub)}</text>`:''}</g>`;});
     // codigos de corredor
     if(mode==='f')corrs.forEach(c=>{if(!c.n||c.r[2]*c.r[3]<30)return;const [x,y,w,hh]=c.r,hz=w>=hh;if((hz?w:hh)<14)return;
-      const cx=X(x+w/2),cy=Y(y+hh/2);lab+=`<text x="${f1(cx)}" y="${f1(cy+2.6)}" text-anchor="middle" font-family="IBM Plex Mono" font-size="7" fill="${T.sub}" letter-spacing=".22em" ${hz?'':`transform="rotate(-90 ${f1(cx)} ${f1(cy)})"`} pointer-events="none">${esc(c.n)}</text>`;});
+      /* nome do corredor: no meio; se uma rota de fuga passa por ali, desliza ao longo do corredor ou pro lado */
+      let cx=X(x+w/2),cy=Y(y+hh/2);
+      {const tw=c.n.length*5.7+4,bx=(px,py)=>hz?[px-tw/2-1,py-6,tw+2,11]:[px-6,py-tw/2-1,11,tw+2],L=P(hz?w:hh),Wd=P(hz?hh:w),ctr=[X(x+w/2),Y(y+hh/2)],q=Math.max(0,Wd/2-6);
+        const pos=[];[0,-.22,.22,-.36,.36].forEach(f=>[0,q,-q].forEach(o=>{if(f&&Math.abs(f)*L+tw/2>L/2-4)return;pos.push(hz?[ctr[0]+f*L,ctr[1]+o]:[ctr[0]+o,ctr[1]+f*L]);}));
+        const ok=pos.find(p=>{const b=bx(p[0],p[1]);return !routeHit(b[0],b[1],b[2],b[3]);});if(ok)[cx,cy]=ok;
+        if(!ok){lateLab[c.id||c.n]=`<text x="${f1(cx)}" y="${f1(cy+2.6)}" text-anchor="middle" font-family="IBM Plex Mono" font-size="7" fill="${T.sub}" letter-spacing=".22em" ${hz?'':`transform="rotate(-90 ${f1(cx)} ${f1(cy)})"`} paint-order="stroke" stroke="${T.corr}" stroke-width="5" stroke-linejoin="round" pointer-events="none">${esc(c.n)}</text>`;return;}}
+      lab+=`<text x="${f1(cx)}" y="${f1(cy+2.6)}" text-anchor="middle" font-family="IBM Plex Mono" font-size="7" fill="${T.sub}" letter-spacing=".22em" ${hz?'':`transform="rotate(-90 ${f1(cx)} ${f1(cy)})"`} pointer-events="none">${esc(c.n)}</text>`;});
     LAB[mode]=lab;return s;
   };
   function api(r){const [rx,ry,rw,rh]=r.r,sealed=r.st==='sealed';let o_='';
@@ -338,7 +344,7 @@ function plan(deck,st,o){
   function clipPath(r){
     const [x,y,w,hh]=r.r,m=WE;
     let d=`M${f1(X(x+m))} ${f1(Y(y+m))}H${f1(X(x+w-m))}V${f1(Y(y+hh-m))}H${f1(X(x+m))}Z`;
-    (r.d||[]).forEach(([sd,t,k])=>{if(k==='weld')return;const dw=(DW[k]||1.3)+.3,dep=(DW[k]||1.3)+.5,horiz=(sd==='n'||sd==='s');
+    (r.d||[]).forEach(([sd,t,k])=>{if(k==='weld')return;const dw=(DW[k]||1.3)+.3,dep=(r.t==='stair'&&k==='open')?.7:(DW[k]||1.3)+.5,horiz=(sd==='n'||sd==='s');
       const cx=horiz?x+w*t:(sd==='w'?x:x+w),cy=horiz?(sd==='n'?y:y+hh):y+hh*t;
       let rx,ry,rw,rh;if(horiz){rx=cx-dw/2;rw=dw;rh=dep;ry=sd==='n'?y:y+hh-dep;}else{ry=cy-dw/2;rh=dw;rw=dep;rx=sd==='w'?x:x+w-dep;}
       d+=`M${f1(X(rx))} ${f1(Y(ry))}h${f1(P(rw))}v${f1(P(rh))}h${f1(-P(rw))}Z`;});
@@ -392,6 +398,10 @@ function plan(deck,st,o){
       out.push([X(p.x-ex),Y(p.y-ey),P(ex*2),P(ey*2)]);});
     return out;}
   const ovA=(a,b)=>Math.max(0,Math.min(a[0]+a[2],b[0]+b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[1]+a[3],b[1]+b[3])-Math.max(a[1],b[1]));
+  /* alguma rota de fuga passa por dentro deste retangulo (em px)? usado pra tirar rotulos de cima das rotas */
+  const routeHit=(rx,ry,rw,rh)=>(deck.esc||[]).some(e=>e.pts.some((p,i)=>{if(!i)return false;const q=e.pts[i-1],x1=X(q[0]),y1=Y(q[1]),x2=X(p[0]),y2=Y(p[1]);
+    return Math.max(x1,x2)>=rx&&Math.min(x1,x2)<=rx+rw&&Math.max(y1,y2)>=ry&&Math.min(y1,y2)<=ry+rh;}));
+  const lateLab={}; /* nomes de corredor que nao acharam vao livre de rota: vao por cima das rotas, com halo */
   function label(r,mode){
     if(out&&r.t==='ext'&&mode!=='f')return '';
     if(st.noLabel&&st.noLabel[r.id])return '';
@@ -400,15 +410,19 @@ function plan(deck,st,o){
       if(nm.length*.58*fs>wpx*.9){const wd=nm.split(' ');const mid=Math.ceil(wd.length/2);lines=wd.length>1?[wd.slice(0,mid).join(' '),wd.slice(mid).join(' ')]:[nm];fs=Math.max(7,Math.min(14,wpx*.9/(Math.max(...lines.map(l=>l.length))*.6)));}
       const cx=X(x+w/2),cy=Y(y+hh/2)-(lines.length-1)*(fs+1)/2+fs*.34;
       return `<g pointer-events="none">${lines.map((l,i)=>`<text x="${f1(cx)}" y="${f1(cy+i*(fs+1.6))}" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="${f1(fs)}" fill="${T.label}" letter-spacing=".08em" style="text-transform:uppercase" paint-order="stroke" stroke="${T.room}" stroke-width="3.2" stroke-linejoin="round">${esc(l)}</text>`).join('')}</g>`;}
-    if(r.t==='stair'){const txt=(r.dir==='ud'?'UP/DN ':r.dir==='dn'?'DN ':'UP ')+(r.to||'');const cx=X(x+w/2),cy=Y(y+hh/2);return `<text x="${f1(cx)}" y="${f1(cy+2)}" text-anchor="middle" font-family="IBM Plex Mono" font-size="6.8" fill="${T.label}" letter-spacing=".14em" transform="rotate(-90 ${f1(cx)} ${f1(cy)})" paint-order="stroke" stroke="${T.room}" stroke-width="2.6" pointer-events="none">${txt}</text>`;}
+    if(r.t==='stair'){const txt=r.dir==='ud'?(r.to?r.to.replace(/ · /g,'·'):'UP/DN'):(r.dir==='dn'?'DN ':'UP ')+(r.to||'');const cx=X(x+w/2)+(r.dir==='ud'?0:P(w)*.25),n=txt.length,H=P(hh),fs=Math.max(5.6,Math.min(6.8,(H-10)/(n*.74))),len=n*.74*fs;let cy=Y(y+hh/2);
+      /* rotulo no eixo da escada; se uma rota passa por ali, desliza ao longo da escada sem sair da sala */
+      if(routeHit(cx-6,cy-len/2,12,len)){const mx=Math.max(0,(H-len)/2-3),c=[.5,1,-.5,-1].map(f=>cy+mx*f).find(v=>!routeHit(cx-6,v-len/2,12,len));if(c!=null)cy=c;}
+      return `<text x="${f1(cx)}" y="${f1(cy+fs*.34)}" text-anchor="middle" font-family="IBM Plex Mono" font-size="${f1(fs)}" fill="${T.label}" letter-spacing=".14em" transform="rotate(-90 ${f1(cx)} ${f1(cy)})" paint-order="stroke" stroke="${T.room}" stroke-width="2.6" pointer-events="none">${txt}</text>`;}
     const parts=r.n.split(' · ');const code=/^M\d+$/.test(parts[0])?parts[0]:'';const name=(code?parts.slice(1).join(' · '):r.n);
     const area=Math.round(w*hh);
     const wpx=P(w);let fs=Math.max(7,Math.min(10.5,wpx/(name.length*.6)));
     const eqf=window.STATION_EQ_ROOM&&window.STATION_EQ_ROOM[r.id],lpm=eqf&&eqf.lp,nl=lpm&&lpm[2];
-    let lines=[name];if(nl===2||(nl!==1&&name.length*.54*fs>wpx*.95)){const alt=name.split(' · ').length>1?name.split(' · '):name.split(' ');if(alt.length>1){const mid=Math.ceil(alt.length/2);lines=[alt.slice(0,mid).join(' '),alt.slice(mid).join(' ')];}
+    let lines=[name];if(nl===2||(nl!==1&&name.length*.54*fs>wpx*.95)){const alt=name.split(' · ').length>1?name.split(' · '):name.split(' ');if(alt.length>1){const mid=lpm&&lpm[3]?lpm[3]:Math.ceil(alt.length/2);lines=[alt.slice(0,mid).join(' '),alt.slice(mid).join(' ')];}
       fs=Math.max(6.6,Math.min(fs*1.2,10.5,wpx/(Math.max(...lines.map(l=>l.length))*.6)));}
     /* sala com desenho proprio pode dizer onde o nome cabe (metros locais) e em quantas linhas */
     if(nl===1)fs=Math.max(6.6,Math.min(fs,wpx*.95/(name.length*.54)));
+    {const mxl=Math.max(...lines.map(l=>l.length)),lim=wpx-4;if(mxl*.53*fs>lim)fs=Math.max(5.4,lim/(mxl*.53));} /* o nome nunca passa da largura da sala */
     const pos=lpm?'m':r.lp||(r.eq==='cabins'||w*hh<260?'c':'br');
     const n1=lines.length,tw=Math.max(...lines.map(l=>l.length),String(area).length+6)*.6*fs,th=n1*(fs+1.6)+8;
     const cand=[];
@@ -449,10 +463,29 @@ function plan(deck,st,o){
   (deck.fireDoors||[]).forEach(f=>{if(!(st.ghost?ptAny(f.x,f.y):ptFull(f.x,f.y)))return;
     const x=X(f.x),y=Y(f.y);h+=`<g pointer-events="none"><rect x="${f1(x-P(.2))}" y="${f1(y-P(1.2))}" width="${f1(P(.4))}" height="${f1(P(2.4))}" fill="url(#${id}h)" stroke="${T.wall}" stroke-width="1"/><text x="${f1(x+P(1.2))}" y="${f1(y-P(1.5))}" font-family="IBM Plex Mono" font-size="6.6" fill="${T.label}" paint-order="stroke" stroke="${T.corr}" stroke-width="2.4">${f.id}</text></g>`;});
   /* escadas soltas (simbolo em cima do corredor) */
+  let slab=''; /* rotulos das escadas: desenhados depois das rotas, com halo, pra rota nao passar por cima do texto */
   (deck.stairs||[]).forEach(sx=>{if(!(st.ghost?(ptAny(sx.x,sx.y)||deck.rooms.some(q=>showR(q)&&inR(q.r,sx.x,sx.y,.2))):(ptFull(sx.x,sx.y)||deck.rooms.some(q=>showR(q)==='f'&&inR(q.r,sx.x,sx.y,.2)))))return;
     const x0=X(sx.x-sx.w/2),y0=Y(sx.y-sx.h/2),w=P(sx.w),hh=P(sx.h);
     if(sx.k==='lift'){h+=`<g pointer-events="none"><rect x="${f1(x0)}" y="${f1(y0)}" width="${f1(w)}" height="${f1(hh)}" fill="${T.room}" stroke="${T.wall}" stroke-width="1.3"/><path d="M${f1(x0)} ${f1(y0)}L${f1(x0+w)} ${f1(y0+hh)}M${f1(x0+w)} ${f1(y0)}L${f1(x0)} ${f1(y0+hh)}" stroke="${T.wall}" stroke-width=".8"/><text x="${f1(x0+w+4)}" y="${f1(y0+hh/2+2.4)}" font-family="IBM Plex Mono" font-size="6.6" fill="${T.label}" paint-order="stroke" stroke="${T.corr}" stroke-width="2.4">LIFT ${sx.lbl||''}</text></g>`;return;}
-    h+=`<g pointer-events="none"><rect x="${f1(x0)}" y="${f1(y0)}" width="${f1(w)}" height="${f1(hh)}" fill="${T.room}" stroke="${T.wall}" stroke-width="1.3"/>${Array.from({length:8},(_,i)=>`<line x1="${f1(x0)}" y1="${f1(y0+(i+1)*hh/9)}" x2="${f1(x0+w)}" y2="${f1(y0+(i+1)*hh/9)}" stroke="${T.wall}" stroke-width=".7"/>`).join('')}<path d="M${f1(x0+w/2)} ${f1(y0+hh-3)}V${f1(y0+4)}M${f1(x0+w/2-2.6)} ${f1(y0+7.4)}L${f1(x0+w/2)} ${f1(y0+3.6)}L${f1(x0+w/2+2.6)} ${f1(y0+7.4)}" stroke="${T.route}" stroke-width="1.3" fill="none"/><text x="${f1(x0+w+4)}" y="${f1(y0+hh/2+2.4)}" font-family="IBM Plex Mono" font-size="6.6" fill="${T.label}" paint-order="stroke" stroke="${T.corr}" stroke-width="2.4">${sx.dir==='ud'?'UP/DN':sx.dir==='dn'?'DN':'UP'} ${sx.lbl||''}</text></g>`;});
+    let ly=y0+hh/2+2.4,lx=x0+w+4,anc='start';const full=(sx.dir==='ud'?'UP/DN':sx.dir==='dn'?'DN':'UP')+' '+(sx.lbl||'');let ltxt=full;
+    {/* rotulo da escada: nunca em cima de rota de fuga; entre as posicoes livres, a que encosta em menos sala, marcador ou outra escada.
+        Se nao ha vao pro texto inteiro (corredor estreito), usa so o codigo do nivel (a seta ja diz a direcao). */
+      const others=(deck.rooms||[]).filter(q=>!inR(q.r,sx.x,sx.y,.2)).map(q=>[X(q.r[0]),Y(q.r[1]),P(q.r[2]),P(q.r[3]),q.t==='ext']),
+        mk=[...(deck.fire||[]),...(deck.mcp||[])].map(([a,b])=>[X(a)-4,Y(b)-4,8,8]),
+        oth=(deck.stairs||[]).filter(q=>q!==sx).map(q=>[X(q.x-q.w/2),Y(q.y-q.h/2),P(q.w),P(q.h)]);
+      const ov=(a,b)=>a[0]<b[0]+b[2]&&a[0]+a[2]>b[0]&&a[1]<b[1]+b[3]&&a[1]+a[3]>b[1];
+      const cr=(deck.corr||[]).map(c=>[X(c.r[0])-1,Y(c.r[1])-1,P(c.r[2])+2,P(c.r[3])+2]),inCr=(px,py)=>cr.some(o=>px>=o[0]&&px<=o[0]+o[2]&&py>=o[1]&&py<=o[1]+o[3]);
+      /* o texto nao pode atravessar o contorno do corredor (parte dentro, parte fora) */
+      const crosses=b=>{let n=0;const xs=[b[0],b[0]+b[2]/2,b[0]+b[2]],ys=[b[1],b[1]+b[3]/2,b[1]+b[3]];xs.forEach(x=>ys.forEach(y=>{if(inCr(x,y))n++;}));return n>0&&n<9;};
+      const pick=txt=>{const tw=txt.length*3.96,xr=x0+w+3.4,xl=x0-3,ym=y0+hh/2+2.4,ya=y0+hh*.2+2.4,yb=y0+hh*.8+2.4,
+        cand=[[xr,ym,'start'],[xl,ym,'end'],[xr,ya,'start'],[xr,yb,'start'],[xl,ya,'end'],[xl,yb,'end'],[x0+w,y0-3,'end'],[x0,y0-3,'start'],[x0+w,y0+hh+9,'end'],[x0,y0+hh+9,'start']];
+        let best=null;cand.forEach((c,ci)=>{const b=[c[2]==='start'?c[0]-.5:c[0]-tw-.5,c[1]-7,tw+1,9];if(routeHit(b[0],b[1],b[2],b[3]))return;
+          const ins=o=>b[0]>=o[0]&&b[1]>=o[1]&&b[0]+b[2]<=o[0]+o[2]&&b[1]+b[3]<=o[1]+o[3];
+          const pen=others.filter(o=>ov(b,o)&&(!ins(o)||o[4])).length*5+others.filter(o=>ins(o)&&!o[4]).length*.6+mk.filter(o=>ov(b,o)).length*3+oth.filter(o=>ov(b,o)).length*6+(crosses(b)?5:0)+ci*.1;
+          if(!best||pen<best.pen)best={pen,c};});return best;};
+      let b1=pick(full);if(!b1||b1.pen>=3){const b2=pick(sx.lbl||'');if(b2&&(!b1||b2.pen<b1.pen-1)){b1=b2;ltxt=sx.lbl||'';}}
+      if(b1)[lx,ly,anc]=b1.c;}
+    h+=`<g pointer-events="none"><rect x="${f1(x0)}" y="${f1(y0)}" width="${f1(w)}" height="${f1(hh)}" fill="${T.room}" stroke="${T.wall}" stroke-width="1.3"/>${Array.from({length:8},(_,i)=>`<line x1="${f1(x0)}" y1="${f1(y0+(i+1)*hh/9)}" x2="${f1(x0+w)}" y2="${f1(y0+(i+1)*hh/9)}" stroke="${T.wall}" stroke-width=".7"/>`).join('')}<path d="M${f1(x0+w/2)} ${f1(y0+hh-3)}V${f1(y0+4)}M${f1(x0+w/2-2.6)} ${f1(y0+7.4)}L${f1(x0+w/2)} ${f1(y0+3.6)}L${f1(x0+w/2+2.6)} ${f1(y0+7.4)}" stroke="${T.route}" stroke-width="1.3" fill="none"/></g>`;slab+=`<text x="${f1(lx)}" y="${f1(ly)}" text-anchor="${anc}" font-family="IBM Plex Mono" font-size="6.6" fill="${T.label}" paint-order="stroke" stroke="${T.corr}" stroke-width="2.4" pointer-events="none">${ltxt}</text>`;});
   /* extintores e botoeiras */
   (deck.fire||[]).forEach(([x,y])=>{if(st.ghost?!ptAny(x,y):!ptFull(x,y))return;h+=`<rect x="${f1(X(x)-3.2)}" y="${f1(Y(y)-3.2)}" width="6.4" height="6.4" fill="${T.fire}" stroke="${T.wall}" stroke-width=".6" pointer-events="none"/>`;});
   (deck.mcp||[]).forEach(([x,y])=>{if(st.ghost?!ptAny(x,y):!ptFull(x,y))return;h+=`<g pointer-events="none"><circle cx="${f1(X(x))}" cy="${f1(Y(y))}" r="3.3" fill="${T.fire}" stroke="${T.wall}" stroke-width=".6"/><circle cx="${f1(X(x))}" cy="${f1(Y(y))}" r="1.1" fill="${T.room}"/></g>`;});
@@ -460,6 +493,7 @@ function plan(deck,st,o){
   (deck.esc||[]).forEach(e=>{if(!e.need.every(n=>st.corr&&st.corr[n]||st.ghost))return;
     const d=e.pts.map((p,i)=>(i?'L':'M')+f1(X(p[0]))+' '+f1(Y(p[1]))).join('');
     h+=`<path d="${d}" fill="none" stroke="${T.route}" stroke-width="${e.k==='p'?2.6:2}" ${e.k==='s'?'stroke-dasharray="7 5"':''} stroke-linejoin="round" marker-end="url(#${id}m)" opacity="${e.k==='p'?1:.85}" pointer-events="none"/>`;});
+  h+=slab+Object.values(lateLab).join('');
   /* cameras */
   if(st.showCams)(deck.cams||[]).forEach(c=>{if(!(st.camsOn&&st.camsOn[c.id]))return;const vis=c.room?(st.rooms&&st.rooms[c.room]):(st.corr&&st.corr[c.corr]);if(!vis&&!st.ghost)return;
     const x=X(c.x),y=Y(c.y);h+=`<g pointer-events="none"><rect x="${f1(x-9)}" y="${f1(y-7)}" width="18" height="14" fill="${T.room}" stroke="${T.amber}" stroke-width="1.3"/><path d="M${f1(x-5)} ${f1(y-3)}h7v6h-7zM${f1(x+2)} ${f1(y-1)}l4 -2v6l-4 -2z" fill="none" stroke="${T.amber}"/><text x="${f1(x)}" y="${f1(y+18)}" text-anchor="middle" font-family="IBM Plex Mono" font-size="6.8" fill="${T.amber}" paint-order="stroke" stroke="${T.corr}" stroke-width="2.4">${c.id.toUpperCase().replace('CAM','CAM-')}</text></g>`;});
